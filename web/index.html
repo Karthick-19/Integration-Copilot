@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#f5f7fb">
     <title>Integration Copilot</title>
     <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/vendor/mermaid.min.js" defer></script>
     <script src="/static/app.js" defer></script>
   </head>
   <body>
@@ -108,24 +109,33 @@
             <h3><span class="card-icon">03</span> Processing flow</h3>
             <div id="processing-flow" class="flow-tree"></div>
           </article>
+          <article class="result-card wide-card">
+            <h3><span class="card-icon">04</span> Flow diagram</h3>
+            <div
+              id="flow-diagram"
+              class="flow-diagram"
+              role="region"
+              aria-label="Deterministic integration flow diagram"
+            ></div>
+          </article>
           <article class="result-card">
-            <h3><span class="card-icon">04</span> Business rules</h3>
+            <h3><span class="card-icon">05</span> Business rules</h3>
             <div id="business-rules"></div>
           </article>
           <article class="result-card">
-            <h3><span class="card-icon">05</span> Error handling</h3>
+            <h3><span class="card-icon">06</span> Error handling</h3>
             <div id="error-handling"></div>
           </article>
           <article class="result-card wide-card">
-            <h3><span class="card-icon">06</span> Data flows</h3>
+            <h3><span class="card-icon">07</span> Data flows</h3>
             <ul id="data-flows" class="data-flow-list"></ul>
           </article>
           <article class="result-card wide-card">
-            <h3><span class="card-icon">07</span> Responses</h3>
+            <h3><span class="card-icon">08</span> Responses</h3>
             <div id="responses" class="responses-grid"></div>
           </article>
           <article class="result-card wide-card" id="ai-card">
-            <h3><span class="card-icon">08</span> AI analysis</h3>
+            <h3><span class="card-icon">09</span> AI analysis</h3>
             <div id="ai-analysis"></div>
           </article>
         </div>

@@ -2,6 +2,7 @@ from app.models.condition import Condition
 from app.models.contract import SourceContract
 from app.models.node import Node
 
+from .flow_diagram import FlowDiagramGenerator
 from .sections import (
     Documentation,
     IntegrationSummary,
@@ -44,6 +45,7 @@ class DocumentationGenerator:
                     key=lambda item: item.sequence,
                 )
             ],
+            flow_diagram=FlowDiagramGenerator().generate(contract),
             business_rules=contract.business_rules,
             data_flows=contract.data_flows,
             dependencies=contract.dependencies,

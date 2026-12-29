@@ -665,6 +665,36 @@ h1 {
   font-weight: 700;
 }
 
+.flow-diagram {
+  overflow-x: auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f6f8fc;
+}
+
+.flow-diagram-rendered svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.flow-diagram-error {
+  margin: 0 0 8px;
+  color: #a63d3d;
+  font-size: 12px;
+}
+
+.flow-diagram-source {
+  max-width: 100%;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .responses-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));

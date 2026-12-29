@@ -85,6 +85,19 @@ class MarkdownRenderer:
         else:
             lines.append("- Not specified in source contract.")
 
+        lines.extend(["", "## Flow Diagram", ""])
+        if documentation.flow_diagram:
+            lines.extend(
+                [
+                    "```mermaid",
+                    documentation.flow_diagram,
+                    "```",
+                    "",
+                ]
+            )
+        else:
+            lines.append("Not specified in source contract.")
+
         lines.extend(["", "## Business Rules", ""])
         if documentation.business_rules:
             for index, rule in enumerate(documentation.business_rules, start=1):

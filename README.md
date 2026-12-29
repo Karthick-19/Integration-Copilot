@@ -13,6 +13,7 @@ a minimized, sanitized contract—not the raw recipe export.
 - Parse Workato recipe JSON into a canonical contract.
 - Document triggers, processing flow, business rules, data flows, dependencies,
   error handling, and responses.
+- Generate deterministic Mermaid flow diagrams from the canonical contract.
 - Generate Markdown and JSON from the same analysis result.
 - Optionally add validated AI analysis with Groq or OpenAI.
 - Use the CLI, FastAPI endpoints, or browser UI.
@@ -29,8 +30,8 @@ Workato parser --> SourceContract
               +----------+----------+
               v                     v
        Deterministic docs      Optional sanitizer
-              |                     |
-              |                 AI provider
+       + Flow Diagram                |
+              |                  AI provider
               +----------+----------+
                          v
                   PipelineResult
@@ -132,7 +133,9 @@ Start the server with the configuration above, then open
 `http://127.0.0.1:8000`. Upload a `.json` Workato recipe and choose whether to
 include AI analysis. After analysis, use **Download Markdown** or
 **Download JSON**. The buttons save the server's actual pipeline result; the
-browser does not regenerate documentation.
+browser does not regenerate documentation. The flow diagram is generated from
+the canonical `SourceContract` and rendered locally with the vendored Mermaid
+13.0.0 runtime. Markdown exports contain the Mermaid source.
 
 ## Security and privacy
 
@@ -140,6 +143,8 @@ browser does not regenerate documentation.
 - AI input is a minimized contract produced by `AISanitizer`, not the original
   recipe JSON. Known credential patterns, email addresses, URLs, and sensitive
   fields are redacted before the provider call.
+- The Mermaid runtime is self-hosted; diagram data is not sent to a remote
+  rendering service.
 - Provider error responses do not include upstream response bodies.
 - Do not upload production recipes unless you have reviewed their contents and
   the provider's data policies. Sanitization is defense in depth, not a

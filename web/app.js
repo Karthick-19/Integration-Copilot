@@ -11,6 +11,8 @@ const downloadJsonButton = document.querySelector("#download-json");
 
 let selectedFile = null;
 let latestResult = null;
+let flowDiagramRenderId = 0;
+let mermaidInitialized = false;
 
 function makeElement(tag, className, text) {
   const element = document.createElement(tag);
@@ -141,6 +143,68 @@ function renderFlowStep(step, providerNames) {
     item.append(children);
   }
   return item;
+}
+
+async function renderFlowDiagram(source) {
+  const container = document.querySelector("#flow-diagram");
+  const renderId = ++flowDiagramRenderId;
+  container.replaceChildren();
+
+  if (!source) {
+    container.append(
+      makeElement("p", "empty-state", "No flow diagram specified."),
+    );
+    return;
+  }
+
+  const mermaidRenderer = globalThis.mermaid;
+  if (!mermaidRenderer) {
+    container.append(
+      makeElement(
+        "p",
+        "flow-diagram-error",
+        "Mermaid is unavailable. The diagram source is shown below.",
+      ),
+      makeElement("pre", "flow-diagram-source", source),
+    );
+    return;
+  }
+
+  try {
+    if (!mermaidInitialized) {
+      mermaidRenderer.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        flowchart: {htmlLabels: false},
+      });
+      mermaidInitialized = true;
+    }
+
+    const {svg} = await mermaidRenderer.render(
+      `integration-flow-${renderId}`,
+      source,
+    );
+    if (renderId !== flowDiagramRenderId) {
+      return;
+    }
+
+    const renderedDiagram = makeElement("div", "flow-diagram-rendered");
+    renderedDiagram.innerHTML = svg;
+    container.replaceChildren(renderedDiagram);
+  } catch (error) {
+    if (renderId !== flowDiagramRenderId) {
+      return;
+    }
+    console.error("Could not render the generated Mermaid flow diagram.", error);
+    container.replaceChildren(
+      makeElement(
+        "p",
+        "flow-diagram-error",
+        "The diagram could not be rendered. Its Mermaid source is shown below.",
+      ),
+      makeElement("pre", "flow-diagram-source", source),
+    );
+  }
 }
 
 function renderRule(rule, index) {
@@ -424,6 +488,7 @@ function renderResults(result) {
     }
     flow.append(flowList);
   }
+  void renderFlowDiagram(documentation.flow_diagram);
 
   displayList(
     document.querySelector("#business-rules"),

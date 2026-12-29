@@ -45,6 +45,7 @@ class Documentation(BaseModel):
     integration: IntegrationSummary
     trigger: TriggerSummary
     processing_flow: list[ProcessingStep] = Field(default_factory=list)
+    flow_diagram: str = ""
     business_rules: list[BusinessRule] = Field(default_factory=list)
     data_flows: list[DataFlow] = Field(default_factory=list)
     dependencies: list[Dependency] = Field(default_factory=list)

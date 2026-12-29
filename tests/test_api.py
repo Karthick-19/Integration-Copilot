@@ -57,16 +57,19 @@ def test_frontend_and_assets_are_served_by_fastapi():
     page = client.get("/")
     script = client.get("/static/app.js")
     stylesheet = client.get("/static/styles.css")
+    mermaid = client.get("/static/vendor/mermaid.min.js")
 
     assert page.status_code == 200
     assert "Integration Copilot" in page.text
     assert 'id="download-markdown"' in page.text
     assert 'id="download-json"' in page.text
+    assert 'src="/static/vendor/mermaid.min.js"' in page.text
     assert script.status_code == 200
     assert "fetch(\"/analyze\"" in script.text
     assert "latestResult.markdown" in script.text
     assert "JSON.stringify(latestResult" in script.text
     assert stylesheet.status_code == 200
+    assert mermaid.status_code == 200
 
 
 def test_analyze_endpoint_returns_documentation_for_valid_recipe():
@@ -79,6 +82,8 @@ def test_analyze_endpoint_returns_documentation_for_valid_recipe():
     body = response.json()
     assert body["contract"]["integration"]["name"] == "IT support"
     assert body["documentation"]["title"] == "IT support"
+    assert body["documentation"]["flow_diagram"].startswith("flowchart TD")
+    assert "```mermaid" in body["markdown"]
     assert body["ai_status"] == "not_requested"
     assert body["analysis"] is None
     assert body["markdown"].startswith("# IT support\n")

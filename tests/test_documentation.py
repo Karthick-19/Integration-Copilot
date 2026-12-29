@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from app.models.node import Node
 from documentation import DocumentationGenerator, MarkdownRenderer
 from parsers.workato.recipe_parser import WorkatoRecipeParser
 
@@ -20,6 +21,43 @@ def test_generator_builds_structured_documentation():
     assert documentation.integration.status == "active"
     assert documentation.trigger.type == "api"
     assert len(documentation.processing_flow) == 3
+    assert documentation.flow_diagram.startswith("flowchart TD")
+
+
+def test_flow_diagram_follows_condition_branches_and_response_statuses():
+    diagram = build_documentation().flow_diagram
+
+    assert '["API Request"]' in diagram
+    assert '{"request.priority = High"}' in diagram
+    assert "-->|Yes|" in diagram
+    assert "-->|No|" in diagram
+    assert "-->|Error|" in diagram
+    assert "400 Error response" in diagram
+    assert "200 Success response" in diagram
+    assert "Google Sheets — Search records" in diagram
+    assert "Stop execution" in diagram
+    assert "node-" not in diagram
+
+
+def test_flow_diagram_escapes_untrusted_node_text():
+    contract = WorkatoRecipeParser().parse({})
+    contract.nodes = [
+        Node(
+            id="test-node",
+            sequence=1,
+            type="action",
+            label='Show "quoted" #text <script> | `code`',
+        )
+    ]
+
+    diagram = DocumentationGenerator().generate(contract).flow_diagram
+
+    assert "#quot;" in diagram
+    assert "#35;text" in diagram
+    assert "#lt;script#gt;" in diagram
+    assert "#124;" in diagram
+    assert "#96;code#96;" in diagram
+    assert "<script>" not in diagram
 
 
 def test_overview_uses_source_description_when_present():
@@ -105,6 +143,7 @@ def test_documentation_supports_json_serialization():
     assert data == round_tripped
     assert data["title"] == "IT support"
     assert len(data["responses"]) == 2
+    assert data["flow_diagram"] == documentation.flow_diagram
 
 
 def test_markdown_contains_deterministic_contract_sections():
@@ -112,6 +151,9 @@ def test_markdown_contains_deterministic_contract_sections():
 
     assert "# IT support" in markdown
     assert "## Processing Flow" in markdown
+    assert "## Flow Diagram" in markdown
+    assert "```mermaid" in markdown
+    assert "flowchart TD" in markdown
     assert "- **Type:** API" in markdown
     assert "Workato API Platform — Return response" in markdown
     assert "request.priority = High" in markdown
