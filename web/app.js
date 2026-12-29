@@ -274,25 +274,75 @@ function formatCondition(condition) {
   return String(condition || "").replace(/\s+(AND|OR)\s+/g, "\n$1 ");
 }
 
-function renderDataFlow(flow, nodeLabels) {
-  const item = makeElement("li", "data-flow-item");
-  const source = nodeLabels.get(flow.source.node_id) || "Integration step";
-  const target = nodeLabels.get(flow.target.node_id) || "Integration step";
-  item.append(
-    makeElement("span", "data-flow-endpoint", `${source} · ${flow.source.path}`),
-    makeElement("span", "data-flow-arrow", "→"),
-    makeElement("span", "data-flow-endpoint", `${target} · ${flow.target.path}`),
-  );
-  if (flow.transformation && flow.transformation.type !== "direct") {
-    item.append(
+function groupDataFlows(flows) {
+  const groups = new Map();
+  for (const flow of flows || []) {
+    const targetNodeId = flow.target.node_id;
+    if (!groups.has(targetNodeId)) {
+      groups.set(targetNodeId, []);
+    }
+    groups.get(targetNodeId).push(flow);
+  }
+  return groups;
+}
+
+function renderDataFlowGroup(targetNodeId, flows, nodeLabels) {
+  const target = nodeLabels.get(targetNodeId) || "Integration step";
+  const sourceLabels = [];
+  for (const flow of flows) {
+    const source = nodeLabels.get(flow.source.node_id) || "Integration step";
+    if (source !== target && !sourceLabels.includes(source)) {
+      sourceLabels.push(source);
+    }
+  }
+
+  const title = sourceLabels.length > 0
+    ? `${sourceLabels.join(" + ")} → ${target}`
+    : target;
+  const section = makeElement("section", "data-flow-group");
+  section.append(makeElement("h4", "data-flow-group-title", title));
+
+  const tableWrapper = makeElement("div", "data-flow-table-wrap");
+  const table = makeElement("table", "data-flow-table");
+  const head = makeElement("thead");
+  const headerRow = makeElement("tr");
+  for (const label of ["Source field", "Target field", "Transformation"]) {
+    const header = makeElement("th", "", label);
+    header.scope = "col";
+    headerRow.append(header);
+  }
+  head.append(headerRow);
+  const body = makeElement("tbody");
+
+  for (const flow of flows) {
+    const row = makeElement("tr");
+    const sourceCell = makeElement("td");
+    sourceCell.append(
+      makeElement(
+        "span",
+        "data-flow-source-name",
+        nodeLabels.get(flow.source.node_id) || "Integration step",
+      ),
+      makeElement("code", "", flow.source.path),
+    );
+    const targetCell = makeElement("td");
+    targetCell.append(makeElement("code", "", flow.target.path));
+    const transformationCell = makeElement("td");
+    transformationCell.append(
       makeElement(
         "span",
         "data-flow-transform",
-        humanize(flow.transformation.type),
+        humanize(flow.transformation?.type || "unknown"),
       ),
     );
+    row.append(sourceCell, targetCell, transformationCell);
+    body.append(row);
   }
-  return item;
+
+  table.append(head, body);
+  tableWrapper.append(table);
+  section.append(tableWrapper);
+  return section;
 }
 
 function renderResponse(response) {
@@ -500,11 +550,20 @@ function renderResults(result) {
     documentation.error_handling,
     (error) => renderErrorHandling(error, nodeLabels),
   );
-  displayList(
-    document.querySelector("#data-flows"),
-    documentation.data_flows,
-    (flowItem) => renderDataFlow(flowItem, nodeLabels),
-  );
+  const dataFlows = document.querySelector("#data-flows");
+  dataFlows.replaceChildren();
+  const dataFlowGroups = groupDataFlows(documentation.data_flows);
+  if (dataFlowGroups.size === 0) {
+    dataFlows.append(
+      makeElement("p", "empty-state", "Not specified in source contract."),
+    );
+  } else {
+    for (const [targetNodeId, flows] of dataFlowGroups) {
+      dataFlows.append(
+        renderDataFlowGroup(targetNodeId, flows, nodeLabels),
+      );
+    }
+  }
   displayList(
     document.querySelector("#responses"),
     documentation.responses,

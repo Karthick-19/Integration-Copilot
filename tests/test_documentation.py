@@ -118,10 +118,12 @@ def test_business_rules_are_copied_from_contract():
 
 
 def test_dependencies_and_data_flows_are_included():
+    contract = WorkatoRecipeParser().parse_file(RECIPE_PATH)
     documentation = build_documentation()
 
     assert "Gmail" in [dependency.name for dependency in documentation.dependencies]
     assert documentation.data_flows
+    assert documentation.data_flows == contract.data_flows
 
 
 def test_error_handling_and_responses_are_included():
@@ -181,6 +183,35 @@ def test_markdown_humanizes_rule_actions_flow_and_error_scope():
     assert "bd3604bf" not in markdown
     assert "26c8927c" not in markdown
     assert "a2f0c775" not in markdown
+
+
+def test_markdown_groups_data_flows_by_target_operation():
+    markdown = MarkdownRenderer().render(build_documentation())
+
+    assert (
+        "### API request → Google Sheets — Search records"
+        in markdown
+    )
+    assert "| Source field | Target field | Transformation |" in markdown
+    assert (
+        "| `API request` · `request.emp_id` | `data.col_emp_id` | Direct |"
+        in markdown
+    )
+    assert (
+        "### Lookup Table — Lookup record + API request → "
+        "Gmail — Send email"
+    ) in markdown
+    assert "| `body` | Formula:" in markdown
+
+
+def test_markdown_escapes_pipe_characters_in_data_flow_table_cells():
+    contract = WorkatoRecipeParser().parse_file(RECIPE_PATH)
+    contract.data_flows[0].source.path = "request.emp_id|legacy"
+    markdown = MarkdownRenderer().render(
+        DocumentationGenerator().generate(contract)
+    )
+
+    assert "`request.emp_id\\|legacy`" in markdown
 
 
 def test_markdown_uses_explicit_empty_section_fallbacks():

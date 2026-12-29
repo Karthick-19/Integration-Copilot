@@ -13,6 +13,7 @@ a minimized, sanitized contract—not the raw recipe export.
 - Parse Workato recipe JSON into a canonical contract.
 - Document triggers, processing flow, business rules, data flows, dependencies,
   error handling, and responses.
+- Group field mappings by target operation for easier data-flow review.
 - Generate deterministic Mermaid flow diagrams from the canonical contract.
 - Generate Markdown and JSON from the same analysis result.
 - Optionally add validated AI analysis with Groq or OpenAI.

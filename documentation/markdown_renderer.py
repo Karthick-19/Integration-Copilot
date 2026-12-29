@@ -130,8 +130,10 @@ class MarkdownRenderer:
         lines.extend(["## Data Flows", ""])
         if documentation.data_flows:
             lines.extend(
-                self._render_data_flow(flow, node_labels)
-                for flow in documentation.data_flows
+                self._render_data_flows(
+                    documentation.data_flows,
+                    node_labels,
+                )
             )
         else:
             lines.append("Not specified in source contract.")
@@ -289,27 +291,73 @@ class MarkdownRenderer:
             lines.append(f"- {' — '.join(details)}")
         return lines
 
-    def _render_data_flow(
+    def _render_data_flows(
         self,
-        flow: DataFlow,
+        flows: list[DataFlow],
         node_labels: dict[str, str],
-    ) -> str:
-        transformation = flow.transformation
-        description = (
-            f" ({self._escape(transformation.type)}"
-            + (
-                f": {self._escape(transformation.expression)}"
-                if transformation.expression
-                else ""
+    ) -> list[str]:
+        groups: dict[str, list[DataFlow]] = {}
+        for flow in flows:
+            groups.setdefault(flow.target.node_id, []).append(flow)
+
+        lines: list[str] = []
+        for target_node_id, group_flows in groups.items():
+            target_label = node_labels.get(
+                target_node_id,
+                "Integration step",
             )
-            + ")"
-        )
-        return (
-            f"- **{self._escape(node_labels.get(flow.source.node_id, 'Integration step'))}** "
-            f"`{self._escape(flow.source.path)}` → "
-            f"**{self._escape(node_labels.get(flow.target.node_id, 'Integration step'))}** "
-            f"`{self._escape(flow.target.path)}`{description}"
-        )
+            source_labels: list[str] = []
+            for flow in group_flows:
+                source_label = node_labels.get(
+                    flow.source.node_id,
+                    "Integration step",
+                )
+                if (
+                    source_label != target_label
+                    and source_label not in source_labels
+                ):
+                    source_labels.append(source_label)
+            title = (
+                f"{' + '.join(source_labels)} → {target_label}"
+                if source_labels
+                else target_label
+            )
+            lines.extend(
+                [
+                    f"### {self._escape(title)}",
+                    "",
+                    "| Source field | Target field | Transformation |",
+                    "| --- | --- | --- |",
+                ]
+            )
+            for flow in group_flows:
+                source_label = node_labels.get(
+                    flow.source.node_id,
+                    "Integration step",
+                )
+                source_field = (
+                    f"`{self._escape_table_cell(source_label)}` · "
+                    f"`{self._escape_table_cell(flow.source.path)}`"
+                )
+                target_field = (
+                    f"`{self._escape_table_cell(flow.target.path)}`"
+                )
+                transformation = flow.transformation.type.replace(
+                    "_",
+                    " ",
+                ).title()
+                if flow.transformation.expression and (
+                    flow.transformation.type != "direct"
+                    or flow.transformation.expression != flow.source.path
+                ):
+                    transformation += f": {flow.transformation.expression}"
+                lines.append(
+                    "| "
+                    f"{source_field} | {target_field} | "
+                    f"{self._escape_table_cell(transformation)} |"
+                )
+            lines.append("")
+        return lines
 
     def _render_error_handling(
         self,
@@ -378,3 +426,7 @@ class MarkdownRenderer:
             .replace("\n", " ")
             .replace("\r", " ")
         )
+
+    @classmethod
+    def _escape_table_cell(cls, value: str) -> str:
+        return cls._escape(value).replace("|", "\\|")
