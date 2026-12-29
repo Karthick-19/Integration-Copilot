@@ -1,0 +1,187 @@
+# Integration Copilot — Recipe Intelligence
+
+Turn exported Workato recipes into readable, source-grounded integration
+documentation. Use the web UI, CLI, or REST API; optionally add analysis from
+Groq or OpenAI.
+
+The parser establishes facts in a versioned `SourceContract`. Deterministic
+documentation is available without an AI provider. When requested, AI receives
+a minimized, sanitized contract—not the raw recipe export.
+
+## Features
+
+- Parse Workato recipe JSON into a canonical contract.
+- Document triggers, processing flow, business rules, data flows, dependencies,
+  error handling, and responses.
+- Generate Markdown and JSON from the same analysis result.
+- Optionally add validated AI analysis with Groq or OpenAI.
+- Use the CLI, FastAPI endpoints, or browser UI.
+- Download the displayed analysis as Markdown or JSON from the web UI.
+
+## Architecture
+
+```text
+Workato recipe JSON
+        |
+        v
+Workato parser --> SourceContract
+                         |
+              +----------+----------+
+              v                     v
+       Deterministic docs      Optional sanitizer
+              |                     |
+              |                 AI provider
+              +----------+----------+
+                         v
+                  PipelineResult
+                 /      |       \
+              CLI      API      Web UI
+```
+
+## Requirements and installation
+
+Python 3.10 or later is recommended.
+
+```bash
+git clone <repository-url>
+cd integration-copilot
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+```
+
+`requirements-dev.txt` installs runtime dependencies and pytest. For runtime
+only, install `requirements.txt`.
+
+## Configuration
+
+The application reads configuration from its process environment when it
+starts. It does **not** load `.env` files automatically. `.env.example` shows
+the supported variable names; never commit a real `.env` file or API key.
+
+For Groq:
+
+```bash
+export AI_PROVIDER=groq
+export AI_MODEL="<model ID available to your Groq account>"
+read -r -s -p "Groq API key: " GROQ_API_KEY; echo
+export GROQ_API_KEY
+```
+
+For OpenAI:
+
+```bash
+export AI_PROVIDER=openai
+export AI_MODEL="<model ID available to your OpenAI account>"
+read -r -s -p "OpenAI API key: " OPENAI_API_KEY; echo
+export OPENAI_API_KEY
+```
+
+Set these variables in the same terminal that starts the CLI or server. Restart
+the server after changing them. `AI_MODEL` is shared by both providers;
+`GROQ_MODEL` or `OPENAI_MODEL` can be used as provider-specific fallbacks.
+OpenAI requests use `store=False`.
+
+If AI is not configured, deterministic documentation still works. Provider
+authentication, invalid-model, quota, connection, and service errors are
+reported without returning provider response bodies or credentials.
+
+## CLI
+
+Run commands from the project root:
+
+```bash
+python -m cli analyze it_support.recipe.json
+python -m cli analyze it_support.recipe.json --ai
+python -m cli analyze it_support.recipe.json --format json
+python -m cli analyze it_support.recipe.json --output docs.md
+python -m cli analyze it_support.recipe.json --format json --output result.json
+```
+
+`--ai` requests optional AI analysis when a provider is configured. The JSON
+output is the serialized pipeline result, including the contract,
+documentation, AI status, optional analysis, and Markdown.
+
+## REST API
+
+Start the application:
+
+```bash
+uvicorn api.app:app --reload
+```
+
+- `GET /health` returns `{"status":"ok"}`.
+- `POST /analyze` accepts a recipe object and an optional `include_ai` boolean:
+
+```json
+{
+  "recipe": { "...": "Workato recipe JSON object" },
+  "include_ai": false
+}
+```
+
+The response contains `contract`, `documentation`, `analysis`, `markdown`, and
+`ai_status`. Provider quota errors return HTTP 429; upstream authentication,
+request, connection, and availability errors return safe messages with HTTP
+502. Invalid API request bodies return validation errors.
+AI provider requests use a 60-second timeout.
+
+## Web UI
+
+Start the server with the configuration above, then open
+`http://127.0.0.1:8000`. Upload a `.json` Workato recipe and choose whether to
+include AI analysis. After analysis, use **Download Markdown** or
+**Download JSON**. The buttons save the server's actual pipeline result; the
+browser does not regenerate documentation.
+
+## Security and privacy
+
+- AI is opt-in. With AI disabled, the app does not contact an AI provider.
+- AI input is a minimized contract produced by `AISanitizer`, not the original
+  recipe JSON. Known credential patterns, email addresses, URLs, and sensitive
+  fields are redacted before the provider call.
+- Provider error responses do not include upstream response bodies.
+- Do not upload production recipes unless you have reviewed their contents and
+  the provider's data policies. Sanitization is defense in depth, not a
+  substitute for reviewing sensitive integration data.
+- The sample recipe is anonymized. Do not put keys in source, command history,
+  screenshots, or chat.
+- The app currently has no authentication or persistent storage; run it only
+  in a trusted local environment.
+
+## Limitations
+
+- Input is exported Workato recipe JSON; other integration platforms are not
+  supported.
+- Workato export shapes can vary. Unsupported constructs are identified rather
+  than interpreted as known behavior.
+- AI analysis is optional, provider/model dependent, and may fail because of
+  provider quotas, credentials, model availability, or network issues.
+- AI-generated commentary can be inaccurate; verify it against the
+  deterministic documentation and source recipe.
+- This is a local analysis tool, not a Workato execution engine.
+
+## Screenshots
+
+These screenshots use the anonymized sample recipe:
+
+![Recipe analysis overview](screenshots/01-recipe-analysis.png)
+
+![Processing flow](screenshots/02-processing-flow.png)
+
+![Business rules](screenshots/03-business-rules.png)
+
+![Data flows](screenshots/04-data-flows.png)
+
+![Full recipe analysis with AI](screenshots/06-full-ai-analysis.png)
+
+## Tests
+
+```bash
+python -m pytest -v
+```
+
+The suite covers parsing, contract validation, documentation, AI sanitization
+and adapters, the analysis pipeline, API behavior, CLI behavior, and error
+handling. Live Groq analysis has been verified manually; OpenAI adapter tests
+are mocked and do not require API credits.

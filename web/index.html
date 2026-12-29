@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>Integration Copilot</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <a class="brand" href="/" aria-label="Integration Copilot home">
+          <span class="brand-mark" aria-hidden="true">IC</span>
+          <span>Integration Copilot</span>
+        </a>
+        <span class="version-tag">WORKATO RECIPE ANALYZER</span>
+      </header>
+
+      <section class="hero" aria-labelledby="page-title">
+        <p class="eyebrow">UNDERSTAND YOUR AUTOMATIONS</p>
+        <h1 id="page-title">Make every integration<br>easier to understand.</h1>
+        <p class="hero-copy">
+          Upload a Workato recipe to get clear, source-grounded documentation
+          for its flow, rules, dependencies, and responses.
+        </p>
+      </section>
+
+      <section class="upload-card" aria-labelledby="upload-title">
+        <div class="section-heading">
+          <span class="step-number">01</span>
+          <div>
+            <h2 id="upload-title">Choose a recipe</h2>
+            <p>Upload a Workato recipe export in JSON format.</p>
+          </div>
+        </div>
+
+        <label class="drop-zone" id="drop-zone" for="recipe-file">
+          <span class="upload-icon" aria-hidden="true">+</span>
+          <span class="drop-title">Drop your recipe here</span>
+          <span class="drop-hint">or <span class="browse-link">browse files</span> · JSON only</span>
+          <span class="file-name" id="file-name">No file selected</span>
+          <input id="recipe-file" type="file" accept=".json,application/json">
+        </label>
+
+        <div class="form-footer">
+          <label class="ai-toggle" for="include-ai">
+            <input id="include-ai" type="checkbox">
+            <span class="toggle-control" aria-hidden="true"></span>
+            <span class="toggle-copy">
+              <strong>Include AI analysis</strong>
+              <span>Optional. Recipe facts are sanitized before AI analysis.</span>
+            </span>
+          </label>
+          <button id="analyze-button" class="primary-button" type="button" disabled>
+            <span>Analyze integration</span>
+            <span aria-hidden="true">&rarr;</span>
+          </button>
+        </div>
+        <p id="status-message" class="status-message" role="status" aria-live="polite"></p>
+        <div id="error-message" class="error-message" role="alert" hidden></div>
+      </section>
+
+      <section id="results" class="results" aria-labelledby="results-title" hidden>
+        <div class="results-heading">
+          <div>
+            <p class="eyebrow">ANALYSIS RESULTS</p>
+            <h2 id="results-title">Integration overview</h2>
+          </div>
+          <span id="ai-status" class="status-pill"></span>
+        </div>
+        <div class="export-actions" aria-label="Download analysis">
+          <button id="download-markdown" class="secondary-button" type="button">
+            Download Markdown
+          </button>
+          <button id="download-json" class="secondary-button" type="button">
+            Download JSON
+          </button>
+        </div>
+
+        <article class="overview-card">
+          <div class="overview-main">
+            <p class="eyebrow">INTEGRATION</p>
+            <h3 id="integration-name"></h3>
+            <p id="integration-overview" class="overview-copy"></p>
+          </div>
+          <dl id="integration-metadata" class="metadata-grid"></dl>
+        </article>
+
+        <div class="results-grid">
+          <article class="result-card">
+            <h3><span class="card-icon">01</span> Trigger</h3>
+            <div id="trigger-content"></div>
+          </article>
+          <article class="result-card">
+            <h3><span class="card-icon">02</span> Dependencies</h3>
+            <div class="dependency-group">
+              <h4>External services</h4>
+              <ul id="external-dependencies" class="tag-list"></ul>
+            </div>
+            <div class="dependency-group">
+              <h4>Platform components</h4>
+              <ul id="platform-dependencies" class="tag-list"></ul>
+            </div>
+          </article>
+          <article class="result-card wide-card">
+            <h3><span class="card-icon">03</span> Processing flow</h3>
+            <div id="processing-flow" class="flow-tree"></div>
+          </article>
+          <article class="result-card">
+            <h3><span class="card-icon">04</span> Business rules</h3>
+            <div id="business-rules"></div>
+          </article>
+          <article class="result-card">
+            <h3><span class="card-icon">05</span> Error handling</h3>
+            <div id="error-handling"></div>
+          </article>
+          <article class="result-card wide-card">
+            <h3><span class="card-icon">06</span> Data flows</h3>
+            <ul id="data-flows" class="data-flow-list"></ul>
+          </article>
+          <article class="result-card wide-card">
+            <h3><span class="card-icon">07</span> Responses</h3>
+            <div id="responses" class="responses-grid"></div>
+          </article>
+          <article class="result-card wide-card" id="ai-card">
+            <h3><span class="card-icon">08</span> AI analysis</h3>
+            <div id="ai-analysis"></div>
+          </article>
+        </div>
+      </section>
+
+      <footer class="page-footer">
+        <span>Integration Copilot</span>
+        <span>Deterministic documentation, with optional AI analysis.</span>
+      </footer>
+    </main>
+  </body>
+</html>

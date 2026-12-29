@@ -1,0 +1,162 @@
+{
+  "contract_version": "1.0",
+
+  "source": {
+    "platform": "workato",
+    "source_type": "recipe",
+    "source_id": "it-support",
+    "source_version": 1
+  },
+
+  "integration": {
+    "name": "IT Support",
+    "description": "Handles IT support ticket creation and routing",
+    "version": 1,
+    "status": "active",
+    "concurrency": 1
+  },
+
+  "trigger": {
+    "id": "trigger-1",
+    "type": "api",
+    "provider": "workato",
+    "operation": "receive_request",
+
+    "inputs": [
+      {
+        "name": "emp_id",
+        "label": "Employee ID",
+        "data_type": "string",
+        "required": true
+      },
+      {
+        "name": "issue_type",
+        "label": "Issue Type",
+        "data_type": "string",
+        "required": true
+      }
+    ],
+
+    "outputs": [
+      {
+        "name": "status",
+        "label": "Status",
+        "data_type": "integer",
+        "required": true
+      }
+    ]
+  },
+
+  "nodes": [
+    {
+      "id": "condition-1",
+      "sequence": 1,
+      "type": "condition",
+      "provider": null,
+      "operation": null,
+      "label": "Validate mandatory fields",
+
+      "inputs": {},
+      "outputs": {},
+
+      "condition": {
+        "operator": "or",
+        "rules": [
+          {
+            "left": "request.emp_id",
+            "operator": "blank",
+            "right": null
+          },
+          {
+            "left": "request.issue_type",
+            "operator": "blank",
+            "right": null
+          }
+        ]
+      },
+
+      "formula": null,
+
+      "children": [
+        {
+          "id": "response-1",
+          "sequence": 2,
+          "type": "response",
+          "provider": "workato",
+          "operation": "return_response",
+          "label": "Return validation error",
+
+          "inputs": {
+            "status_code": 400,
+            "message": "Missing mandatory fields"
+          },
+
+          "outputs": {},
+
+          "condition": null,
+          "formula": null,
+          "children": []
+        }
+      ]
+    },
+
+    {
+      "id": "action-1",
+      "sequence": 3,
+      "type": "action",
+      "provider": "google_sheets",
+      "operation": "search_rows",
+      "label": "Find employee",
+
+      "inputs": {
+        "employee_id": "request.emp_id"
+      },
+
+      "outputs": {
+        "employee": "employee"
+      },
+
+      "condition": null,
+      "formula": null,
+      "children": []
+    },
+
+    {
+      "id": "action-2",
+      "sequence": 4,
+      "type": "action",
+      "provider": "workato",
+      "operation": "set_variable",
+      "label": "Generate ticket ID",
+
+      "inputs": {},
+
+      "outputs": {
+        "ticket_id": "ticket_id"
+      },
+
+      "condition": null,
+
+      "formula": "concat('INC-', now())",
+
+      "children": []
+    }
+  ]
+,
+  "data_flows": [
+  {
+    "source": {
+      "node_id": "trigger-1",
+      "path": "request.emp_id"
+    },
+    "target": {
+      "node_id": "action-1",
+      "path": "employee_id"
+    },
+    "transformation": {
+      "type": "direct",
+      "expression": null
+    }
+  }
+]
+}

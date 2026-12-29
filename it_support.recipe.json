@@ -1,0 +1,2016 @@
+{
+  "name": "IT support",
+  "description": "",
+  "version": 9,
+  "private": false,
+  "concurrency": 1,
+  "code": {
+    "number": 0,
+    "provider": "workato_api_platform",
+    "name": "receive_request",
+    "as": "bd3604bf",
+    "keyword": "trigger",
+    "dynamicPickListSelection": {
+      "response.responses.0.http_status_code": "400 - Bad Request",
+      "response.responses.1.http_status_code": "200 - OK"
+    },
+    "toggleCfg": {
+      "response.responses.0.http_status_code": true,
+      "response.responses.1.http_status_code": true
+    },
+    "input": {
+      "request": {
+        "content_type": "json",
+        "schema": "[{\"control_type\":\"text\",\"label\":\"Emp ID\",\"type\":\"string\",\"name\":\"emp_id\"},{\"control_type\":\"text\",\"label\":\"Issue type\",\"type\":\"string\",\"name\":\"issue_type\"},{\"control_type\":\"text\",\"label\":\"Issue description\",\"type\":\"string\",\"name\":\"issue_description\"},{\"control_type\":\"text\",\"label\":\"Priority\",\"type\":\"string\",\"name\":\"priority\"},{\"control_type\":\"text\",\"label\":\"Requested by\",\"type\":\"string\",\"name\":\"requested_by\"}]"
+      },
+      "response": {
+        "content_type": "json",
+        "responses": [
+          {
+            "name": "Validation Error",
+            "http_status_code": "400",
+            "body_schema": "[{\"control_type\":\"text\",\"label\":\"Status\",\"type\":\"string\",\"name\":\"status\"},{\"control_type\":\"text\",\"label\":\"Message\",\"type\":\"string\",\"name\":\"message\"}]"
+          },
+          {
+            "name": "Success response",
+            "http_status_code": "200",
+            "body_schema": "[{\"control_type\":\"text\",\"label\":\"Status\",\"type\":\"string\",\"name\":\"status\"},{\"control_type\":\"text\",\"label\":\"Ticket ID\",\"type\":\"string\",\"name\":\"ticket_id\"},{\"control_type\":\"text\",\"label\":\"Assignment group\",\"type\":\"string\",\"name\":\"assignment_group\"},{\"control_type\":\"text\",\"label\":\"Message\",\"type\":\"string\",\"name\":\"message\"}]"
+          }
+        ]
+      }
+    },
+    "extended_output_schema": [
+      {
+        "label": "Context",
+        "name": "context",
+        "properties": [
+          {
+            "control_type": "text",
+            "label": "Calling IP address",
+            "optional": true,
+            "type": "string",
+            "name": "calling_ip"
+          },
+          {
+            "properties": [
+              {
+                "control_type": "integer",
+                "label": "Access profile ID",
+                "parse_output": "integer_conversion",
+                "optional": true,
+                "type": "integer",
+                "name": "id"
+              },
+              {
+                "control_type": "text",
+                "label": "Access profile name",
+                "optional": true,
+                "type": "string",
+                "name": "name"
+              },
+              {
+                "control_type": "text",
+                "label": "Access profile authentication type",
+                "optional": true,
+                "type": "string",
+                "name": "type"
+              }
+            ],
+            "label": "Access profile",
+            "type": "object",
+            "name": "access_profile"
+          },
+          {
+            "properties": [
+              {
+                "control_type": "text",
+                "label": "API client ID",
+                "optional": true,
+                "type": "string",
+                "name": "id"
+              },
+              {
+                "control_type": "text",
+                "label": "API client name",
+                "optional": true,
+                "type": "string",
+                "name": "name"
+              }
+            ],
+            "label": "API client",
+            "type": "object",
+            "name": "client"
+          },
+          {
+            "properties": [
+              {
+                "control_type": "integer",
+                "label": "Issued At",
+                "render_input": "date_time_conversion",
+                "parse_output": "date_time_conversion",
+                "optional": true,
+                "type": "date_time",
+                "name": "iat"
+              },
+              {
+                "control_type": "integer",
+                "label": "Not Before",
+                "render_input": "date_time_conversion",
+                "parse_output": "date_time_conversion",
+                "optional": true,
+                "type": "date_time",
+                "name": "nbf"
+              },
+              {
+                "control_type": "integer",
+                "label": "Expiration Time",
+                "render_input": "date_time_conversion",
+                "parse_output": "date_time_conversion",
+                "optional": true,
+                "type": "date_time",
+                "name": "exp"
+              },
+              {
+                "control_type": "text",
+                "label": "Audience",
+                "optional": true,
+                "type": "string",
+                "name": "aud"
+              },
+              {
+                "control_type": "text",
+                "label": "JWT ID",
+                "optional": true,
+                "type": "string",
+                "name": "jti"
+              },
+              {
+                "control_type": "text",
+                "label": "Issuer",
+                "optional": true,
+                "type": "string",
+                "name": "iss"
+              }
+            ],
+            "label": "JWT claims",
+            "type": "object",
+            "name": "jwt_payload"
+          },
+          {
+            "properties": [
+              {
+                "properties": [
+                  {
+                    "control_type": "checkbox",
+                    "label": "Active",
+                    "render_input": "boolean_conversion",
+                    "parse_output": "boolean_conversion",
+                    "optional": true,
+                    "toggle_hint": "Select from option list",
+                    "toggle_field": {
+                      "label": "Active",
+                      "control_type": "text",
+                      "toggle_hint": "Use custom value",
+                      "optional": true,
+                      "type": "boolean",
+                      "name": "active"
+                    },
+                    "type": "boolean",
+                    "name": "active"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Scope",
+                    "optional": true,
+                    "type": "string",
+                    "name": "scope"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Client ID",
+                    "optional": true,
+                    "type": "string",
+                    "name": "client_id"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Username",
+                    "optional": true,
+                    "type": "string",
+                    "name": "username"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Token type",
+                    "optional": true,
+                    "type": "string",
+                    "name": "token_type"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Exp",
+                    "optional": true,
+                    "type": "string",
+                    "name": "exp"
+                  }
+                ],
+                "label": "Response Body",
+                "type": "object",
+                "name": "payload"
+              }
+            ],
+            "label": "Token introspection",
+            "type": "object",
+            "name": "introspect"
+          }
+        ],
+        "type": "object"
+      },
+      {
+        "label": "Request parameters",
+        "name": "request",
+        "properties": [
+          {
+            "control_type": "text",
+            "label": "Emp ID",
+            "type": "string",
+            "name": "emp_id"
+          },
+          {
+            "control_type": "text",
+            "label": "Issue type",
+            "type": "string",
+            "name": "issue_type"
+          },
+          {
+            "control_type": "text",
+            "label": "Issue description",
+            "type": "string",
+            "name": "issue_description"
+          },
+          {
+            "control_type": "text",
+            "label": "Priority",
+            "type": "string",
+            "name": "priority"
+          },
+          {
+            "control_type": "text",
+            "label": "Requested by",
+            "type": "string",
+            "name": "requested_by"
+          }
+        ],
+        "type": "object"
+      }
+    ],
+    "block": [
+      {
+        "number": 1,
+        "keyword": "if",
+        "input": {
+          "type": "compound",
+          "operand": "or",
+          "conditions": [
+            {
+              "operand": "blank",
+              "lhs": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"emp_id\"]}')}",
+              "rhs": "",
+              "uuid": "1046be16-3151-441d-baf3-c315da2067ee"
+            },
+            {
+              "operand": "blank",
+              "lhs": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"issue_type\"]}')}",
+              "rhs": "",
+              "uuid": "72221230-4262-4136-8066-b886c6b44c18"
+            },
+            {
+              "operand": "blank",
+              "lhs": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"issue_description\"]}')}",
+              "rhs": "",
+              "uuid": "1cca2bc0-5a95-41ce-83f7-6383b80796dd"
+            },
+            {
+              "operand": "blank",
+              "lhs": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"priority\"]}')}",
+              "rhs": "",
+              "uuid": "90a02fd6-fa4f-4814-b20d-2e8f74638014"
+            },
+            {
+              "operand": "blank",
+              "lhs": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"requested_by\"]}')}",
+              "rhs": "",
+              "uuid": "93f395f8-31d0-4c50-a90c-66d35f3427de"
+            }
+          ]
+        },
+        "block": [
+          {
+            "number": 2,
+            "provider": "workato_api_platform",
+            "name": "return_response",
+            "as": "3e3a0698",
+            "keyword": "action",
+            "input": {
+              "http_status_code": "400",
+              "response": {
+                "status": "Failed",
+                "message": "Missing mandatory fields.."
+              }
+            },
+            "extended_output_schema": [
+              {
+                "change_on_blur": true,
+                "control_type": "select",
+                "extends_schema": true,
+                "label": "Response",
+                "name": "http_status_code",
+                "pick_list": [
+                  [
+                    "Validation Error",
+                    "400"
+                  ],
+                  [
+                    "Success response",
+                    "200"
+                  ]
+                ],
+                "type": "string"
+              },
+              {
+                "label": "Response body",
+                "name": "response",
+                "properties": [
+                  {
+                    "control_type": "text",
+                    "label": "Status",
+                    "type": "string",
+                    "name": "status"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Message",
+                    "type": "string",
+                    "name": "message"
+                  }
+                ],
+                "type": "object"
+              }
+            ],
+            "extended_input_schema": [
+              {
+                "change_on_blur": true,
+                "control_type": "select",
+                "extends_schema": true,
+                "label": "Response",
+                "name": "http_status_code",
+                "pick_list": [
+                  [
+                    "Validation Error",
+                    "400"
+                  ],
+                  [
+                    "Success response",
+                    "200"
+                  ]
+                ],
+                "type": "string"
+              },
+              {
+                "label": "Response body",
+                "name": "response",
+                "properties": [
+                  {
+                    "control_type": "text",
+                    "label": "Status",
+                    "type": "string",
+                    "name": "status"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Message",
+                    "type": "string",
+                    "name": "message"
+                  }
+                ],
+                "type": "object"
+              }
+            ],
+            "uuid": "46f41a84-3d8a-4489-8b63-1257e5f28942"
+          }
+        ],
+        "uuid": "1cff3c59-8201-4fa3-9d09-0f615a37c0ea"
+      },
+      {
+        "number": 3,
+        "keyword": "try",
+        "input": {
+        },
+        "block": [
+          {
+            "number": 4,
+            "provider": "google_sheets",
+            "name": "search_spreadsheet_rows_v4_new",
+            "as": "26c8927c",
+            "keyword": "action",
+            "dynamicPickListSelection": {
+              "spreadsheet": "Emp_records"
+            },
+            "input": {
+              "team_drives": "my_drive",
+              "spreadsheet": "example-spreadsheet-id",
+              "count": "200",
+              "sheet": "Sheet1",
+              "data": {
+                "col_emp_id": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"emp_id\"]}')}"
+              }
+            },
+            "extended_output_schema": [
+              {
+                "control_type": "text",
+                "label": "Spreadsheet ID",
+                "name": "spreadsheet_id",
+                "type": "string"
+              },
+              {
+                "control_type": "text",
+                "label": "Spreadsheet name",
+                "name": "spreadsheet_name",
+                "type": "string"
+              },
+              {
+                "control_type": "text",
+                "label": "Sheet name",
+                "name": "sheet",
+                "type": "string"
+              },
+              {
+                "label": "Rows",
+                "name": "rows",
+                "of": "object",
+                "properties": [
+                  {
+                    "control_type": "number",
+                    "label": "Row number",
+                    "parse_output": "integer_conversion",
+                    "type": "integer",
+                    "name": "row_number"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "emp_id",
+                    "old_name": "col_emp_id",
+                    "custom_attribute": 1,
+                    "type": "string",
+                    "name": "col_emp_id"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "employee_name",
+                    "old_name": "col_employee_name",
+                    "custom_attribute": 2,
+                    "type": "string",
+                    "name": "col_employee_name"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "department",
+                    "old_name": "col_department",
+                    "custom_attribute": 3,
+                    "type": "string",
+                    "name": "col_department"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "status",
+                    "old_name": "col_status",
+                    "custom_attribute": 4,
+                    "type": "string",
+                    "name": "col_status"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "card_status",
+                    "old_name": "col_card_status",
+                    "custom_attribute": 5,
+                    "type": "string",
+                    "name": "col_card_status"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "email",
+                    "old_name": "col_email",
+                    "custom_attribute": 6,
+                    "type": "string",
+                    "name": "col_email"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "manager",
+                    "old_name": "col_manager",
+                    "custom_attribute": 7,
+                    "type": "string",
+                    "name": "col_manager"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "manager_email",
+                    "old_name": "col_manager_email",
+                    "custom_attribute": 8,
+                    "type": "string",
+                    "name": "col_manager_email"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "location",
+                    "old_name": "col_location",
+                    "custom_attribute": 9,
+                    "type": "string",
+                    "name": "col_location"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "designation",
+                    "old_name": "col_designation",
+                    "custom_attribute": 10,
+                    "type": "string",
+                    "name": "col_designation"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "joining_date",
+                    "old_name": "col_joining_date",
+                    "custom_attribute": 11,
+                    "type": "string",
+                    "name": "col_joining_date"
+                  }
+                ],
+                "type": "array"
+              }
+            ],
+            "extended_input_schema": [
+              {
+                "control_type": "select",
+                "extends_schema": true,
+                "hint": "Select a sheet to search for rows. The sheet must have at least one header row. <a href='https://docs.workato.com/connectors/google-sheets/action-add-row.html#setting-up-the-google-sheet' target='_blank'>Learn more</a>",
+                "label": "Sheet",
+                "name": "sheet",
+                "optional": false,
+                "pick_list": [
+                  [
+                    "Sheet1",
+                    "Sheet1"
+                  ],
+                  [
+                    "Sheet3",
+                    "Sheet3"
+                  ],
+                  [
+                    "Absence",
+                    "Absence"
+                  ]
+                ],
+                "toggle_field": {
+                  "control_type": "text",
+                  "label": "Sheet name",
+                  "toggle_hint": "Use sheet name",
+                  "extends_schema": true,
+                  "change_on_blur": true,
+                  "toggle_to_secondary_hint": "Use sheet name",
+                  "toggle_to_primary_hint": "Select a sheet",
+                  "hint": "Use <b>Sheet name</b> pill from the output of other Google Sheets’ triggers/actions. Or enter sheet name manually. The sheet must have at least 1 header row in input field.",
+                  "type": "string",
+                  "name": "sheet_name"
+                },
+                "toggle_hint": "Select a sheet",
+                "type": "string"
+              },
+              {
+                "hint": "Enter one or more search values. Workato will search for rows matching <b>ALL</b> of the search values below.",
+                "label": "Columns",
+                "name": "data",
+                "properties": [
+                  {
+                    "control_type": "text",
+                    "label": "emp_id",
+                    "optional": true,
+                    "sticky": true,
+                    "hint": "Search for an exact match of the search value you enter here. Search value is case-sensitive and can contain space.",
+                    "type": "string",
+                    "name": "col_emp_id"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "employee_name",
+                    "optional": true,
+                    "sticky": true,
+                    "hint": "Search for an exact match of the search value you enter here. Search value is case-sensitive and can contain space.",
+                    "type": "string",
+                    "name": "col_employee_name"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "department",
+                    "optional": true,
+                    "sticky": true,
+                    "hint": "Search for an exact match of the search value you enter here. Search value is case-sensitive and can contain space.",
+                    "type": "string",
+                    "name": "col_department"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "status",
+                    "optional": true,
+                    "sticky": true,
+                    "hint": "Search for an exact match of the search value you enter here. Search value is case-sensitive and can contain space.",
+                    "type": "string",
+                    "name": "col_status"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "card_status",
+                    "optional": true,
+                    "sticky": true,
+                    "hint": "Search for an exact match of the search value you enter here. Search value is case-sensitive and can contain space.",
+                    "type": "string",
+                    "name": "col_card_status"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "email",
+                    "optional": true,
+                    "sticky": true,
+                    "hint": "Search for an exact match of the search value you enter here. Search value is case-sensitive and can contain space.",
+                    "type": "string",
+                    "name": "col_email"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "manager",
+                    "optional": true,
+                    "sticky": true,
+                    "hint": "Search for an exact match of the search value you enter here. Search value is case-sensitive and can contain space.",
+                    "type": "string",
+                    "name": "col_manager"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "manager_email",
+                    "optional": true,
+                    "sticky": true,
+                    "hint": "Search for an exact match of the search value you enter here. Search value is case-sensitive and can contain space.",
+                    "type": "string",
+                    "name": "col_manager_email"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "location",
+                    "optional": true,
+                    "sticky": true,
+                    "hint": "Search for an exact match of the search value you enter here. Search value is case-sensitive and can contain space.",
+                    "type": "string",
+                    "name": "col_location"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "designation",
+                    "optional": true,
+                    "sticky": true,
+                    "hint": "Search for an exact match of the search value you enter here. Search value is case-sensitive and can contain space.",
+                    "type": "string",
+                    "name": "col_designation"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "joining_date",
+                    "optional": true,
+                    "sticky": true,
+                    "hint": "Search for an exact match of the search value you enter here. Search value is case-sensitive and can contain space.",
+                    "type": "string",
+                    "name": "col_joining_date"
+                  }
+                ],
+                "sticky": true,
+                "type": "object"
+              },
+              {
+                "control_type": "number",
+                "default": 200,
+                "hint": "Maximum number of matched rows to be returned. Minimum accepted value is <b>1</b> and maximum accepted value is <b>50000</b>.",
+                "label": "Search result size",
+                "name": "count",
+                "optional": true,
+                "parse_output": "float_conversion",
+                "type": "number"
+              }
+            ],
+            "uuid": "5d02369c-3020-4551-9deb-791ba2e6590f"
+          },
+          {
+            "number": 5,
+            "keyword": "if",
+            "input": {
+              "type": "compound",
+              "operand": "or",
+              "conditions": [
+                {
+                  "operand": "blank",
+                  "lhs": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"google_sheets\",\"line\":\"26c8927c\",\"path\":[\"rows\",{\"path_element_type\":\"current_item\"},\"col_emp_id\"]}')}",
+                  "rhs": "",
+                  "uuid": "87fd6336-c6dd-4035-8b0a-bc9072b40504"
+                },
+                {
+                  "operand": "equals_to",
+                  "lhs": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"google_sheets\",\"line\":\"26c8927c\",\"path\":[\"rows\",{\"path_element_type\":\"current_item\"},\"col_status\"]}')}",
+                  "rhs": "Inactive",
+                  "uuid": "a0a15f71-ef09-4414-aece-e507204b3dee"
+                }
+              ]
+            },
+            "block": [
+              {
+                "number": 6,
+                "provider": "workato_api_platform",
+                "name": "return_response",
+                "as": "f6a71b0b",
+                "keyword": "action",
+                "input": {
+                  "http_status_code": "400",
+                  "response": {
+                    "status": "Failed",
+                    "message": "Employee is not in the system/active users list"
+                  }
+                },
+                "extended_output_schema": [
+                  {
+                    "change_on_blur": true,
+                    "control_type": "select",
+                    "extends_schema": true,
+                    "label": "Response",
+                    "name": "http_status_code",
+                    "pick_list": [
+                      [
+                        "Validation Error",
+                        "400"
+                      ],
+                      [
+                        "Success response",
+                        "200"
+                      ]
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "label": "Response body",
+                    "name": "response",
+                    "properties": [
+                      {
+                        "control_type": "text",
+                        "label": "Status",
+                        "type": "string",
+                        "name": "status"
+                      },
+                      {
+                        "control_type": "text",
+                        "label": "Message",
+                        "type": "string",
+                        "name": "message"
+                      }
+                    ],
+                    "type": "object"
+                  }
+                ],
+                "extended_input_schema": [
+                  {
+                    "change_on_blur": true,
+                    "control_type": "select",
+                    "extends_schema": true,
+                    "label": "Response",
+                    "name": "http_status_code",
+                    "pick_list": [
+                      [
+                        "Validation Error",
+                        "400"
+                      ],
+                      [
+                        "Success response",
+                        "200"
+                      ]
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "label": "Response body",
+                    "name": "response",
+                    "properties": [
+                      {
+                        "control_type": "text",
+                        "label": "Status",
+                        "type": "string",
+                        "name": "status"
+                      },
+                      {
+                        "control_type": "text",
+                        "label": "Message",
+                        "type": "string",
+                        "name": "message"
+                      }
+                    ],
+                    "type": "object"
+                  }
+                ],
+                "uuid": "4380aaf6-b74e-47bf-90ec-423fc99905a8"
+              }
+            ],
+            "uuid": "6c74a3a2-df5c-4628-95ac-c52a48e38296"
+          },
+          {
+            "number": 7,
+            "provider": "workato_variable",
+            "name": "declare_variable",
+            "as": "dfc2fa9e",
+            "keyword": "action",
+            "input": {
+              "variables": {
+                "schema": "[{\"name\":\"ticket_id\",\"type\":\"string\",\"optional\":true,\"label\":\"Ticket Id\",\"details\":{\"real_name\":\"Ticket Id\"},\"control_type\":\"text\",\"parent\":[\"variables\",\"data\"]}]",
+                "data": {
+                  "ticket_id": "=\"INC-\"+_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"emp_id\"]}')+\"-\"+now.to_i.to_s.last(4)"
+                }
+              }
+            },
+            "extended_output_schema": [
+              {
+                "control_type": "text",
+                "label": "Ticket Id",
+                "name": "ticket_id",
+                "optional": true,
+                "type": "string",
+                "details": {
+                  "real_name": "Ticket Id"
+                }
+              }
+            ],
+            "extended_input_schema": [
+              {
+                "add_field_label": "Add a variable",
+                "control_type": "form-schema-builder",
+                "empty_schema_title": "Add variables by giving them a name, type and default value",
+                "exclude_fields": [
+                  "hint"
+                ],
+                "item_label": "variable",
+                "label": "Variables",
+                "mark_as_required": true,
+                "name": "variables",
+                "ngIf": "!input.name",
+                "optional": true,
+                "properties": [
+                  {
+                    "control_type": "text",
+                    "label": "Schema",
+                    "extends_schema": true,
+                    "broadcast_change_event": true,
+                    "type": "string",
+                    "name": "schema"
+                  },
+                  {
+                    "properties": [
+                      {
+                        "control_type": "text",
+                        "label": "Ticket Id",
+                        "name": "ticket_id",
+                        "type": "string",
+                        "optional": true,
+                        "details": {
+                          "real_name": "Ticket Id"
+                        },
+                        "parent": [
+                          "variables",
+                          "data"
+                        ],
+                        "hint": "Defaults to nil if not supplied.",
+                        "sticky": true
+                      }
+                    ],
+                    "label": "Data",
+                    "type": "object",
+                    "name": "data"
+                  }
+                ],
+                "type": "object"
+              }
+            ],
+            "visible_config_fields": [
+              "variables.data.ticket_id"
+            ],
+            "uuid": "3566cb3e-7723-403f-9f58-a6c250567c33"
+          },
+          {
+            "number": 8,
+            "provider": "workato_mapper",
+            "name": "map",
+            "as": "8ec7e411",
+            "keyword": "action",
+            "dynamicPickListSelection": {
+              "workato_schema_id": "Ticket Categorization"
+            },
+            "input": {
+              "workato_schema_id": "497",
+              "data": {
+                "input": {
+                  "issue_type": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"issue_type\"]}')}"
+                },
+                "mapping": {
+                  "VPN Issue": {
+                    "assignment_group": "Network Team",
+                    "default_priority": "High",
+                    "escalation_team": "Infra lead",
+                    "sla_hours": "3"
+                  },
+                  "Password Reset": {
+                    "assignment_group": "IAM team",
+                    "default_priority": "Medium",
+                    "escalation_team": "IAM lead",
+                    "sla_hours": "3"
+                  },
+                  "Laptop Issue": {
+                    "assignment_group": "Endpoint support",
+                    "default_priority": "Medium",
+                    "escalation_team": "Desktop lead",
+                    "sla_hours": "3"
+                  },
+                  "Email Access": {
+                    "assignment_group": "Messaging team",
+                    "default_priority": "High",
+                    "escalation_team": "support@example.com",
+                    "sla_hours": "2"
+                  },
+                  "Software Installation": {
+                    "assignment_group": "Application support",
+                    "default_priority": "Low",
+                    "escalation_team": "App lead",
+                    "sla_hours": "5"
+                  },
+                  "System Slowness": {
+                    "assignment_group": "Infra performance Team",
+                    "default_priority": "Medium",
+                    "escalation_team": "Infra lead",
+                    "sla_hours": "3"
+                  }
+                }
+              }
+            },
+            "extended_output_schema": [
+              {
+                "label": "Ticket Categorization",
+                "name": "data",
+                "properties": [
+                  {
+                    "properties": [
+                      {
+                        "control_type": "text",
+                        "label": "Issue type",
+                        "type": "string",
+                        "name": "issue_type"
+                      }
+                    ],
+                    "label": "Input",
+                    "type": "object",
+                    "name": "input"
+                  },
+                  {
+                    "properties": [
+                      {
+                        "properties": [
+                          {
+                            "control_type": "text",
+                            "label": "Assignment group",
+                            "type": "string",
+                            "name": "assignment_group"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Default priority",
+                            "type": "string",
+                            "name": "default_priority"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Escalation team",
+                            "type": "string",
+                            "name": "escalation_team"
+                          },
+                          {
+                            "control_type": "number",
+                            "label": "Sla hours",
+                            "parse_output": "float_conversion",
+                            "type": "number",
+                            "name": "sla_hours"
+                          }
+                        ],
+                        "label": "VP n  issue",
+                        "type": "object",
+                        "name": "VPN Issue"
+                      },
+                      {
+                        "properties": [
+                          {
+                            "control_type": "text",
+                            "label": "Assignment group",
+                            "type": "string",
+                            "name": "assignment_group"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Default priority",
+                            "type": "string",
+                            "name": "default_priority"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Escalation team",
+                            "type": "string",
+                            "name": "escalation_team"
+                          },
+                          {
+                            "control_type": "number",
+                            "label": "Sla hours",
+                            "parse_output": "float_conversion",
+                            "type": "number",
+                            "name": "sla_hours"
+                          }
+                        ],
+                        "label": "Password  reset",
+                        "type": "object",
+                        "name": "Password Reset"
+                      },
+                      {
+                        "properties": [
+                          {
+                            "control_type": "text",
+                            "label": "Assignment group",
+                            "type": "string",
+                            "name": "assignment_group"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Default priority",
+                            "type": "string",
+                            "name": "default_priority"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Escalation team",
+                            "type": "string",
+                            "name": "escalation_team"
+                          },
+                          {
+                            "control_type": "number",
+                            "label": "Sla hours",
+                            "parse_output": "float_conversion",
+                            "type": "number",
+                            "name": "sla_hours"
+                          }
+                        ],
+                        "label": "Laptop  issue",
+                        "type": "object",
+                        "name": "Laptop Issue"
+                      },
+                      {
+                        "properties": [
+                          {
+                            "control_type": "text",
+                            "label": "Assignment group",
+                            "type": "string",
+                            "name": "assignment_group"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Default priority",
+                            "type": "string",
+                            "name": "default_priority"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Escalation team",
+                            "type": "string",
+                            "name": "escalation_team"
+                          },
+                          {
+                            "control_type": "number",
+                            "label": "Sla hours",
+                            "parse_output": "float_conversion",
+                            "type": "number",
+                            "name": "sla_hours"
+                          }
+                        ],
+                        "label": "Email  access",
+                        "type": "object",
+                        "name": "Email Access"
+                      },
+                      {
+                        "properties": [
+                          {
+                            "control_type": "text",
+                            "label": "Assignment group",
+                            "type": "string",
+                            "name": "assignment_group"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Default priority",
+                            "type": "string",
+                            "name": "default_priority"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Escalation team",
+                            "type": "string",
+                            "name": "escalation_team"
+                          },
+                          {
+                            "control_type": "number",
+                            "label": "Sla hours",
+                            "parse_output": "float_conversion",
+                            "type": "number",
+                            "name": "sla_hours"
+                          }
+                        ],
+                        "label": "Software  installation",
+                        "type": "object",
+                        "name": "Software Installation"
+                      },
+                      {
+                        "properties": [
+                          {
+                            "control_type": "text",
+                            "label": "Assignment group",
+                            "type": "string",
+                            "name": "assignment_group"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Default priority",
+                            "type": "string",
+                            "name": "default_priority"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Escalation team",
+                            "type": "string",
+                            "name": "escalation_team"
+                          },
+                          {
+                            "control_type": "number",
+                            "label": "Sla hours",
+                            "parse_output": "float_conversion",
+                            "type": "number",
+                            "name": "sla_hours"
+                          }
+                        ],
+                        "label": "System  slowness",
+                        "type": "object",
+                        "name": "System Slowness"
+                      }
+                    ],
+                    "label": "Mapping",
+                    "type": "object",
+                    "name": "mapping"
+                  }
+                ],
+                "type": "object"
+              }
+            ],
+            "extended_input_schema": [
+              {
+                "label": "Ticket Categorization",
+                "name": "data",
+                "properties": [
+                  {
+                    "properties": [
+                      {
+                        "control_type": "text",
+                        "label": "Issue type",
+                        "type": "string",
+                        "name": "issue_type"
+                      }
+                    ],
+                    "label": "Input",
+                    "type": "object",
+                    "name": "input"
+                  },
+                  {
+                    "properties": [
+                      {
+                        "properties": [
+                          {
+                            "control_type": "text",
+                            "label": "Assignment group",
+                            "type": "string",
+                            "name": "assignment_group"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Default priority",
+                            "type": "string",
+                            "name": "default_priority"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Escalation team",
+                            "type": "string",
+                            "name": "escalation_team"
+                          },
+                          {
+                            "control_type": "number",
+                            "label": "Sla hours",
+                            "parse_output": "float_conversion",
+                            "type": "number",
+                            "name": "sla_hours"
+                          }
+                        ],
+                        "label": "VP n  issue",
+                        "type": "object",
+                        "name": "VPN Issue"
+                      },
+                      {
+                        "properties": [
+                          {
+                            "control_type": "text",
+                            "label": "Assignment group",
+                            "type": "string",
+                            "name": "assignment_group"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Default priority",
+                            "type": "string",
+                            "name": "default_priority"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Escalation team",
+                            "type": "string",
+                            "name": "escalation_team"
+                          },
+                          {
+                            "control_type": "number",
+                            "label": "Sla hours",
+                            "parse_output": "float_conversion",
+                            "type": "number",
+                            "name": "sla_hours"
+                          }
+                        ],
+                        "label": "Password  reset",
+                        "type": "object",
+                        "name": "Password Reset"
+                      },
+                      {
+                        "properties": [
+                          {
+                            "control_type": "text",
+                            "label": "Assignment group",
+                            "type": "string",
+                            "name": "assignment_group"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Default priority",
+                            "type": "string",
+                            "name": "default_priority"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Escalation team",
+                            "type": "string",
+                            "name": "escalation_team"
+                          },
+                          {
+                            "control_type": "number",
+                            "label": "Sla hours",
+                            "parse_output": "float_conversion",
+                            "type": "number",
+                            "name": "sla_hours"
+                          }
+                        ],
+                        "label": "Laptop  issue",
+                        "type": "object",
+                        "name": "Laptop Issue"
+                      },
+                      {
+                        "properties": [
+                          {
+                            "control_type": "text",
+                            "label": "Assignment group",
+                            "type": "string",
+                            "name": "assignment_group"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Default priority",
+                            "type": "string",
+                            "name": "default_priority"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Escalation team",
+                            "type": "string",
+                            "name": "escalation_team"
+                          },
+                          {
+                            "control_type": "number",
+                            "label": "Sla hours",
+                            "parse_output": "float_conversion",
+                            "type": "number",
+                            "name": "sla_hours"
+                          }
+                        ],
+                        "label": "Email  access",
+                        "type": "object",
+                        "name": "Email Access"
+                      },
+                      {
+                        "properties": [
+                          {
+                            "control_type": "text",
+                            "label": "Assignment group",
+                            "type": "string",
+                            "name": "assignment_group"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Default priority",
+                            "type": "string",
+                            "name": "default_priority"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Escalation team",
+                            "type": "string",
+                            "name": "escalation_team"
+                          },
+                          {
+                            "control_type": "number",
+                            "label": "Sla hours",
+                            "parse_output": "float_conversion",
+                            "type": "number",
+                            "name": "sla_hours"
+                          }
+                        ],
+                        "label": "Software  installation",
+                        "type": "object",
+                        "name": "Software Installation"
+                      },
+                      {
+                        "properties": [
+                          {
+                            "control_type": "text",
+                            "label": "Assignment group",
+                            "type": "string",
+                            "name": "assignment_group"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Default priority",
+                            "type": "string",
+                            "name": "default_priority"
+                          },
+                          {
+                            "control_type": "text",
+                            "label": "Escalation team",
+                            "type": "string",
+                            "name": "escalation_team"
+                          },
+                          {
+                            "control_type": "number",
+                            "label": "Sla hours",
+                            "parse_output": "float_conversion",
+                            "type": "number",
+                            "name": "sla_hours"
+                          }
+                        ],
+                        "label": "System  slowness",
+                        "type": "object",
+                        "name": "System Slowness"
+                      }
+                    ],
+                    "label": "Mapping",
+                    "type": "object",
+                    "name": "mapping"
+                  }
+                ],
+                "type": "object"
+              }
+            ],
+            "uuid": "cff85db8-3951-4c02-8020-f44a6aaa472c",
+            "skip": true
+          },
+          {
+            "number": 9,
+            "provider": "lookup_table",
+            "name": "get_entry",
+            "as": "2aae0b41",
+            "keyword": "action",
+            "dynamicPickListSelection": {
+              "lookup_table_id": "Ticket Categorization lookup"
+            },
+            "input": {
+              "lookup_table_id": {
+                "zip_name": "ticket_categorization_lookup.lookup_table.json",
+                "name": "Ticket Categorization lookup",
+                "folder": ""
+              },
+              "parameters": {
+                "col1": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"issue_type\"]}')}"
+              }
+            },
+            "extended_output_schema": [
+              {
+                "control_type": "number",
+                "label": "Entry ID",
+                "name": "id",
+                "parse_output": "integer_conversion",
+                "type": "integer"
+              },
+              {
+                "label": "Entry",
+                "name": "entry",
+                "properties": [
+                  {
+                    "control_type": "text",
+                    "label": "Issue_type",
+                    "name": "col1",
+                    "sticky": true,
+                    "type": "string"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Assignment_group",
+                    "name": "col2",
+                    "sticky": true,
+                    "type": "string"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Priority",
+                    "name": "col3",
+                    "sticky": true,
+                    "type": "string"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Escalation_Email",
+                    "name": "col4",
+                    "sticky": true,
+                    "type": "string"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "SLA_hours",
+                    "name": "col5",
+                    "sticky": true,
+                    "type": "string"
+                  }
+                ],
+                "type": "object"
+              }
+            ],
+            "extended_input_schema": [
+              {
+                "hint": "Provide one or more entry fields to search the entry",
+                "label": "Lookup by",
+                "name": "parameters",
+                "properties": [
+                  {
+                    "control_type": "text",
+                    "label": "Issue_type",
+                    "name": "col1",
+                    "sticky": true,
+                    "type": "string",
+                    "optional": true
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Assignment_group",
+                    "name": "col2",
+                    "sticky": true,
+                    "type": "string",
+                    "optional": true
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Priority",
+                    "name": "col3",
+                    "sticky": true,
+                    "type": "string",
+                    "optional": true
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Escalation_Email",
+                    "name": "col4",
+                    "sticky": true,
+                    "type": "string",
+                    "optional": true
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "SLA_hours",
+                    "name": "col5",
+                    "sticky": true,
+                    "type": "string",
+                    "optional": true
+                  }
+                ],
+                "type": "object"
+              }
+            ],
+            "uuid": "67462086-2225-4776-8218-49c070108523"
+          },
+          {
+            "number": 10,
+            "keyword": "if",
+            "input": {
+              "type": "compound",
+              "operand": "and",
+              "conditions": [
+                {
+                  "operand": "equals_to",
+                  "lhs": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"priority\"]}')}",
+                  "rhs": "High",
+                  "uuid": "11562a60-b487-4704-864a-ed986a5d7161"
+                }
+              ]
+            },
+            "block": [
+              {
+                "number": 11,
+                "provider": "gmail",
+                "name": "send_mail",
+                "as": "4e5f368d",
+                "keyword": "action",
+                "input": {
+                  "email_type": "text",
+                  "to": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"lookup_table\",\"line\":\"2aae0b41\",\"path\":[\"entry\",\"col4\"]}')}",
+                  "subject": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"issue_description\"]}')}",
+                  "body": "New High Priority #{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"issue_type\"]}')}  reported by #{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"emp_id\"]}')}."
+                },
+                "uuid": "defe30a7-f076-4393-9d2e-59020f356019"
+              }
+            ],
+            "uuid": "331d7ce1-a66b-42c8-b07f-c5dd653972af"
+          },
+          {
+            "number": 12,
+            "provider": "workato_db_table",
+            "name": "add_record",
+            "as": "f49daed2",
+            "keyword": "action",
+            "dynamicPickListSelection": {
+              "table_id": "Ticket record registry"
+            },
+            "input": {
+              "table_id": {
+                "zip_name": "Utilities/ticket_record_registry.workato_db_table.json",
+                "name": "Ticket record registry",
+                "folder": "Utilities",
+                "folder_full_path": "Home/Utilities"
+              },
+              "parameters": {
+                "63741592_d513_4cc8_88fb_b45db8ff0514": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_variable\",\"line\":\"dfc2fa9e\",\"path\":[\"ticket_id\"]}')}",
+                "048cfc13_ae1d_4e3e_9f85_6ea2d91708e7": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"emp_id\"]}')}",
+                "c9931ac7_bff5_4b6b_a987_750df76ddff8": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"google_sheets\",\"line\":\"26c8927c\",\"path\":[\"rows\",{\"path_element_type\":\"current_item\"},\"col_employee_name\"]}')}",
+                "e4520f8d_e21c_487e_94e7_2188c4a3be50": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"issue_type\"]}')}",
+                "e15e3c5e_d5da_414e_9c66_5764fe7a67fd": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"issue_description\"]}')}",
+                "6434202e_df46_46ef_91e0_f79c373a5e28": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_api_platform\",\"line\":\"bd3604bf\",\"path\":[\"request\",\"priority\"]}')}",
+                "98f4bd4b_7d0b_4b5c_8934_abbfee5c4bcb": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"lookup_table\",\"line\":\"2aae0b41\",\"path\":[\"entry\",\"col2\"]}')}",
+                "61ce7272_b442_44eb_b0b5_51def56bacdc": "Pending",
+                "76ae704c_00b0_4f28_900a_d8f1d71b15b1": "=now"
+              }
+            },
+            "extended_output_schema": [
+              {
+                "label": "Record",
+                "name": "record",
+                "properties": [
+                  {
+                    "control_type": "text",
+                    "label": "Record ID",
+                    "type": "string",
+                    "name": "11fbe9a6_a16d_4d7e_86ea_afe42ec03005"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "ticket_id",
+                    "type": "string",
+                    "name": "63741592_d513_4cc8_88fb_b45db8ff0514"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "emp_id",
+                    "type": "string",
+                    "name": "048cfc13_ae1d_4e3e_9f85_6ea2d91708e7"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "employee_name",
+                    "type": "string",
+                    "name": "c9931ac7_bff5_4b6b_a987_750df76ddff8"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "issue_type",
+                    "type": "string",
+                    "name": "e4520f8d_e21c_487e_94e7_2188c4a3be50"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "issue_description",
+                    "type": "string",
+                    "name": "e15e3c5e_d5da_414e_9c66_5764fe7a67fd"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "priority",
+                    "type": "string",
+                    "name": "6434202e_df46_46ef_91e0_f79c373a5e28"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "assignment_group",
+                    "type": "string",
+                    "name": "98f4bd4b_7d0b_4b5c_8934_abbfee5c4bcb"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "status",
+                    "type": "string",
+                    "name": "61ce7272_b442_44eb_b0b5_51def56bacdc"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "created_time",
+                    "type": "string",
+                    "name": "76ae704c_00b0_4f28_900a_d8f1d71b15b1"
+                  },
+                  {
+                    "control_type": "date_time",
+                    "label": "Created at",
+                    "render_input": "date_time_conversion",
+                    "parse_output": "date_time_conversion",
+                    "type": "date_time",
+                    "name": "a5612739_5401_4ae7_bd07_782c1a6fb2d1"
+                  },
+                  {
+                    "control_type": "date_time",
+                    "label": "Updated at",
+                    "render_input": "date_time_conversion",
+                    "parse_output": "date_time_conversion",
+                    "type": "date_time",
+                    "name": "61aae604_a95e_4519_9091_bb0bf754a67f"
+                  }
+                ],
+                "type": "object"
+              }
+            ],
+            "extended_input_schema": [
+              {
+                "hint": "Fill the fields for the new record",
+                "label": "New record fields",
+                "name": "parameters",
+                "properties": [
+                  {
+                    "control_type": "text",
+                    "label": "ticket_id",
+                    "optional": false,
+                    "sticky": true,
+                    "type": "string",
+                    "name": "63741592_d513_4cc8_88fb_b45db8ff0514"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "emp_id",
+                    "optional": false,
+                    "sticky": true,
+                    "type": "string",
+                    "name": "048cfc13_ae1d_4e3e_9f85_6ea2d91708e7"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "employee_name",
+                    "optional": false,
+                    "sticky": true,
+                    "type": "string",
+                    "name": "c9931ac7_bff5_4b6b_a987_750df76ddff8"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "issue_type",
+                    "optional": false,
+                    "sticky": true,
+                    "type": "string",
+                    "name": "e4520f8d_e21c_487e_94e7_2188c4a3be50"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "issue_description",
+                    "optional": false,
+                    "sticky": true,
+                    "type": "string",
+                    "name": "e15e3c5e_d5da_414e_9c66_5764fe7a67fd"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "priority",
+                    "optional": false,
+                    "sticky": true,
+                    "type": "string",
+                    "name": "6434202e_df46_46ef_91e0_f79c373a5e28"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "assignment_group",
+                    "optional": false,
+                    "sticky": true,
+                    "type": "string",
+                    "name": "98f4bd4b_7d0b_4b5c_8934_abbfee5c4bcb"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "status",
+                    "optional": false,
+                    "sticky": true,
+                    "type": "string",
+                    "name": "61ce7272_b442_44eb_b0b5_51def56bacdc"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "created_time",
+                    "optional": false,
+                    "sticky": true,
+                    "type": "string",
+                    "name": "76ae704c_00b0_4f28_900a_d8f1d71b15b1"
+                  }
+                ],
+                "type": "object"
+              }
+            ],
+            "uuid": "13e65c63-e22b-43b6-b6d7-27805b9abf5e"
+          },
+          {
+            "number": 13,
+            "provider": "workato_api_platform",
+            "name": "return_response",
+            "as": "51a02ffb",
+            "keyword": "action",
+            "input": {
+              "http_status_code": "200",
+              "response": {
+                "status": "Success",
+                "ticket_id": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_variable\",\"line\":\"dfc2fa9e\",\"path\":[\"ticket_id\"]}')}",
+                "assignment_group": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"lookup_table\",\"line\":\"2aae0b41\",\"path\":[\"entry\",\"col2\"]}')}",
+                "message": "Ticket created successfully"
+              }
+            },
+            "extended_output_schema": [
+              {
+                "change_on_blur": true,
+                "control_type": "select",
+                "extends_schema": true,
+                "label": "Response",
+                "name": "http_status_code",
+                "pick_list": [
+                  [
+                    "Validation Error",
+                    "400"
+                  ],
+                  [
+                    "Success response",
+                    "200"
+                  ]
+                ],
+                "type": "string"
+              },
+              {
+                "label": "Response body",
+                "name": "response",
+                "properties": [
+                  {
+                    "control_type": "text",
+                    "label": "Status",
+                    "type": "string",
+                    "name": "status"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Ticket ID",
+                    "type": "string",
+                    "name": "ticket_id"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Assignment group",
+                    "type": "string",
+                    "name": "assignment_group"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Message",
+                    "type": "string",
+                    "name": "message"
+                  }
+                ],
+                "type": "object"
+              }
+            ],
+            "extended_input_schema": [
+              {
+                "change_on_blur": true,
+                "control_type": "select",
+                "extends_schema": true,
+                "label": "Response",
+                "name": "http_status_code",
+                "pick_list": [
+                  [
+                    "Validation Error",
+                    "400"
+                  ],
+                  [
+                    "Success response",
+                    "200"
+                  ]
+                ],
+                "type": "string"
+              },
+              {
+                "label": "Response body",
+                "name": "response",
+                "properties": [
+                  {
+                    "control_type": "text",
+                    "label": "Status",
+                    "type": "string",
+                    "name": "status"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Ticket ID",
+                    "type": "string",
+                    "name": "ticket_id"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Assignment group",
+                    "type": "string",
+                    "name": "assignment_group"
+                  },
+                  {
+                    "control_type": "text",
+                    "label": "Message",
+                    "type": "string",
+                    "name": "message"
+                  }
+                ],
+                "type": "object"
+              }
+            ],
+            "uuid": "5936866c-05ca-4fc9-a366-ad6034e76aa2"
+          },
+          {
+            "number": 14,
+            "as": "a2f0c775",
+            "keyword": "catch",
+            "input": {
+              "max_retry_count": "0",
+              "retry_interval": "2"
+            },
+            "block": [
+              {
+                "number": 15,
+                "provider": "logger",
+                "name": "log_message",
+                "as": "2d159c19",
+                "keyword": "action",
+                "input": {
+                  "user_logs_enabled": true,
+                  "log_level": "ERROR",
+                  "message": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"catch\",\"line\":\"a2f0c775\",\"path\":[\"message\"]}')}"
+                },
+                "extended_input_schema": [
+                  {
+                    "control_type": "select",
+                    "default": "INFO",
+                    "disable_formula": true,
+                    "hint": "Flag your message with a log level to easily find the right entry in the Workato logs.",
+                    "label": "Log level",
+                    "name": "log_level",
+                    "ngIf": "input.user_logs_enabled == true",
+                    "optional": false,
+                    "pick_list": [
+                      [
+                        "INFO",
+                        "INFO"
+                      ],
+                      [
+                        "WARN",
+                        "WARN"
+                      ],
+                      [
+                        "ERROR",
+                        "ERROR"
+                      ]
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "control_type": "switch",
+                    "default": false,
+                    "disable_formula": true,
+                    "extends_schema": true,
+                    "hint": "Send a copy of the message to Workato logs.\n<a href=\"https://docs.workato.com/features/logging-service.html\" target=\"_blank\" class=\"ng-scope\">\n  Learn more\n</a>\n",
+                    "label": "Send to Workato log service",
+                    "name": "user_logs_enabled",
+                    "optional": true,
+                    "type": "string"
+                  }
+                ],
+                "uuid": "b7bf6b05-9e52-4d7e-9094-73e5ab47fe04"
+              },
+              {
+                "number": 16,
+                "as": "77ed9adc",
+                "keyword": "stop",
+                "input": {
+                  "stop_with_error": "false"
+                },
+                "uuid": "a628303b-656c-443a-b78a-288eafd98dfb"
+              }
+            ],
+            "uuid": "812aefd3-cde9-446f-ac63-7f7bc26688f1"
+          }
+        ],
+        "uuid": "c23df0b2-85b8-415e-978f-24c3b8df4489"
+      }
+    ],
+    "comment": "Define the request and response parameters for this API endpoint",
+    "uuid": "f2ec8760-8079-49e5-a676-b82a93b80d32"
+  },
+  "config": [
+    {
+      "keyword": "application",
+      "provider": "workato_api_platform",
+      "skip_validation": false,
+      "account_id": null
+    },
+    {
+      "keyword": "application",
+      "provider": "google_sheets",
+      "skip_validation": false,
+      "account_id": {
+        "zip_name": "Connections/my_google_sheets_account.connection.json",
+        "name": "My Google Sheets account",
+        "folder": "Connections"
+      }
+    },
+    {
+      "keyword": "application",
+      "provider": "workato_variable",
+      "skip_validation": false,
+      "account_id": null
+    },
+    {
+      "keyword": "application",
+      "provider": "workato_mapper",
+      "skip_validation": true,
+      "account_id": null
+    },
+    {
+      "keyword": "application",
+      "provider": "gmail",
+      "skip_validation": false,
+      "account_id": {
+        "zip_name": "Connections/my_gmail_account.connection.json",
+        "name": "My Gmail account",
+        "folder": "Connections"
+      }
+    },
+    {
+      "keyword": "application",
+      "provider": "logger",
+      "skip_validation": false,
+      "account_id": null
+    },
+    {
+      "keyword": "application",
+      "provider": "workato_db_table",
+      "skip_validation": false,
+      "account_id": null
+    },
+    {
+      "keyword": "application",
+      "provider": "lookup_table",
+      "skip_validation": false,
+      "account_id": null
+    }
+  ]
+}
