@@ -138,6 +138,38 @@ browser does not regenerate documentation. The flow diagram is generated from
 the canonical `SourceContract` and rendered locally with the vendored Mermaid
 13.0.0 runtime. Markdown exports contain the Mermaid source.
 
+## Deploy for free on Render
+
+The root `render.yaml` defines one free Python web service, uses the `main`
+branch, installs `requirements.txt`, binds Uvicorn to Render's `$PORT`, and
+checks `/health`. `.python-version` keeps the deployment on Python 3.12, which
+matches the tested runtime.
+
+1. Push the repository to GitHub.
+2. In the [Render Dashboard](https://dashboard.render.com/), choose **New →
+   Blueprint** and connect `Karthick-19/Integration-Copilot`.
+3. Review the `integration-copilot` service and confirm the **Free** plan, then
+   apply the Blueprint.
+4. When the deploy is live, open the service URL and check `/health` and `/`.
+
+Deterministic analysis works without AI credentials. To enable AI later, add
+`AI_PROVIDER`, the matching provider API key, and `AI_MODEL` (or
+`GROQ_MODEL`/`OPENAI_MODEL`) under the service's **Environment** settings.
+Never put provider keys in `render.yaml` or Git. AI provider usage is billed
+or limited separately from Render hosting.
+
+Render's free service spins down after 15 minutes without traffic and can take
+about a minute to wake. Free services have ephemeral storage; this app does
+not persist uploaded recipes. The public `/analyze` endpoint has no
+authentication, so do not submit sensitive or production recipes to a public
+deployment.
+
+Keep the service on the Free plan and do not add paid resources. Render
+includes 750 free instance hours per workspace per calendar month; bandwidth
+and build usage limits also apply. If a payment method is attached, monitor
+usage to avoid overages. See [Render's free-service terms](https://render.com/docs/free)
+for current limits.
+
 ## Security and privacy
 
 - AI is opt-in. With AI disabled, the app does not contact an AI provider.
@@ -152,8 +184,9 @@ the canonical `SourceContract` and rendered locally with the vendored Mermaid
   substitute for reviewing sensitive integration data.
 - The sample recipe is anonymized. Do not put keys in source, command history,
   screenshots, or chat.
-- The app currently has no authentication or persistent storage; run it only
-  in a trusted local environment.
+- The app has no authentication or persistent storage. A public deployment
+  exposes `/analyze` to unauthenticated requests; do not submit sensitive or
+  production recipes.
 
 ## Limitations
 
@@ -165,7 +198,7 @@ the canonical `SourceContract` and rendered locally with the vendored Mermaid
   provider quotas, credentials, model availability, or network issues.
 - AI-generated commentary can be inaccurate; verify it against the
   deterministic documentation and source recipe.
-- This is a local analysis tool, not a Workato execution engine.
+- This is an analysis tool, not a Workato execution engine.
 
 ## Screenshots
 
