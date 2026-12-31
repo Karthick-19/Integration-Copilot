@@ -65,6 +65,7 @@ class AISafeContract(_StrictModel):
     dependencies: list[str] = Field(default_factory=list)
     error_handling: list[SafeErrorHandling] = Field(default_factory=list)
     responses: list[SafeResponse] = Field(default_factory=list)
+    omitted_items: dict[str, int] = Field(default_factory=dict)
 
 
 class AnalysisPrompt(_StrictModel):

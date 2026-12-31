@@ -188,6 +188,13 @@ def test_analyze_endpoint_propagates_ai_failure():
     ("provider_status", "expected_status", "expected_detail"),
     [
         (
+            413,
+            502,
+            "AI provider rejected the analysis request because its payload "
+            "was too large. Retry with AI disabled to retrieve deterministic "
+            "documentation, or use a smaller recipe to include AI analysis.",
+        ),
+        (
             400,
             502,
             "AI provider rejected the request. Check the configured model and "
@@ -272,7 +279,7 @@ def test_provider_diagnostics_log_only_safe_status_code_and_request_id(caplog):
         response=response,
         body={
             "error": {
-                "code": "request_too_large",
+                "code": "rate_limit_exceeded",
                 "message": "secret-recipe-content",
             }
         },
@@ -290,7 +297,7 @@ def test_provider_diagnostics_log_only_safe_status_code_and_request_id(caplog):
         )
 
     assert result.status_code == 502
-    assert "provider=groq status=413 code=request_too_large" in caplog.text
+    assert "provider=groq status=413 code=rate_limit_exceeded" in caplog.text
     assert "request_id=req_example_123" in caplog.text
     assert "secret-provider-detail" not in caplog.text
     assert "secret-recipe-content" not in caplog.text

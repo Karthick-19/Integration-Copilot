@@ -21,6 +21,16 @@ def map_provider_error(status_code: int) -> AIProviderError:
                 "and request settings."
             ),
         )
+    if status_code == 413:
+        return AIProviderError(
+            status_code=502,
+            message=(
+                "AI provider rejected the analysis request because its "
+                "payload was too large. Retry with AI disabled to retrieve "
+                "deterministic documentation, or use a smaller recipe to "
+                "include AI analysis."
+            ),
+        )
     if status_code == 429:
         return AIProviderError(
             status_code=429,

@@ -11,6 +11,7 @@ from app.models.contract import SourceContract
 from .errors import AIProviderError, map_provider_error
 from .models import AIAnalysis
 from .prompt_builder import PromptBuilder
+from .projection import AIProjection
 from .sanitizer import AISanitizer
 
 logger = logging.getLogger(__name__)
@@ -36,14 +37,17 @@ class AIAnalyzer:
         client: CompletionClient,
         sanitizer: AISanitizer | None = None,
         prompt_builder: PromptBuilder | None = None,
+        projection: AIProjection | None = None,
     ) -> None:
         self._client = client
         self._sanitizer = sanitizer or AISanitizer()
         self._prompt_builder = prompt_builder or PromptBuilder()
+        self._projection = projection or AIProjection()
 
     def analyze(self, contract: SourceContract) -> AIAnalysis:
         safe_contract = self._sanitizer.sanitize(contract)
-        prompt = self._prompt_builder.build(safe_contract)
+        projected_contract = self._projection.project(safe_contract)
+        prompt = self._prompt_builder.build(projected_contract)
         try:
             response = self._client.complete(
                 system_prompt=prompt.system,
