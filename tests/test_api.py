@@ -1,4 +1,5 @@
 import json
+import logging
 from pathlib import Path
 
 import httpx
@@ -29,8 +30,13 @@ class FakeCompletionClient:
 
 
 class FailingCompletionClient:
-    def __init__(self, error: Exception):
+    def __init__(
+        self,
+        error: Exception,
+        provider_name: str = "test-provider",
+    ):
         self.error = error
+        self.provider_name = provider_name
 
     def complete(self, *, system_prompt: str, user_prompt: str) -> str:
         raise self.error
@@ -252,6 +258,42 @@ def test_analyze_endpoint_maps_provider_connection_errors():
         "Unable to reach the AI provider. Check your connection and try again."
     )
     assert "provider connection details" not in result.text
+
+
+def test_provider_diagnostics_log_only_safe_status_code_and_request_id(caplog):
+    request = httpx.Request("POST", "https://provider.invalid")
+    response = httpx.Response(
+        413,
+        request=request,
+        headers={"x-request-id": "req_example_123"},
+    )
+    provider_error = APIStatusError(
+        "provider error containing secret-provider-detail",
+        response=response,
+        body={
+            "error": {
+                "code": "request_too_large",
+                "message": "secret-recipe-content",
+            }
+        },
+    )
+    client = FailingCompletionClient(
+        provider_error,
+        provider_name="groq",
+    )
+    pipeline = AnalysisPipeline(ai_analyzer=AIAnalyzer(client))
+
+    with caplog.at_level(logging.WARNING, logger="ai.analyzer"):
+        result = create_test_client(pipeline).post(
+            "/analyze",
+            json={"recipe": load_recipe(), "include_ai": True},
+        )
+
+    assert result.status_code == 502
+    assert "provider=groq status=413 code=request_too_large" in caplog.text
+    assert "request_id=req_example_123" in caplog.text
+    assert "secret-provider-detail" not in caplog.text
+    assert "secret-recipe-content" not in caplog.text
 
 
 def test_analyze_endpoint_keeps_unexpected_errors_generic():

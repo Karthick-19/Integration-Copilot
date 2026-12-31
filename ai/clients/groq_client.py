@@ -6,6 +6,7 @@ REQUEST_TIMEOUT_SECONDS = 60.0
 class GroqCompletionClient:
     """Adapt Groq's OpenAI-compatible Chat Completions API."""
 
+    provider_name = "groq"
     BASE_URL = "https://api.groq.com/openai/v1"
 
     def __init__(self, *, api_key: str, model: str) -> None:

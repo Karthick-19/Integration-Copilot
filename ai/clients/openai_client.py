@@ -10,6 +10,8 @@ REQUEST_TIMEOUT_SECONDS = 60.0
 class OpenAICompletionClient:
     """Adapt the OpenAI Responses API to the provider-neutral client contract."""
 
+    provider_name = "openai"
+
     def __init__(self, *, api_key: str, model: str) -> None:
         if not api_key.strip():
             raise ValueError("An OpenAI API key is required")
