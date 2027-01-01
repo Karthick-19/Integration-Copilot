@@ -66,6 +66,7 @@ class WorkatoRecipeParser:
         data_flows.extend(
             self._parse_mapper_data_flows_from_nodes(nodes)
         )
+        data_flows = self._annotate_mapping_branches(nodes, data_flows)
         data_flows = self._deduplicate_data_flows(data_flows)
         dependencies = self._parse_dependencies(nodes)
         responses = self._parse_responses(
@@ -113,8 +114,8 @@ class WorkatoRecipeParser:
     def _deduplicate_data_flows(
         flows: list[DataFlow],
     ) -> list[DataFlow]:
-        unique_flows = []
-        seen = set()
+        unique_flows: list[DataFlow] = []
+        seen: dict[tuple[Any, ...], int] = {}
 
         for flow in flows:
             key = (
@@ -124,12 +125,68 @@ class WorkatoRecipeParser:
                 flow.target.path,
                 flow.transformation.type,
                 flow.transformation.expression,
+                flow.branch_id,
             )
-            if key not in seen:
-                seen.add(key)
+            existing_index = seen.get(key)
+            if existing_index is None:
+                seen[key] = len(unique_flows)
                 unique_flows.append(flow)
+                continue
+            existing = unique_flows[existing_index]
+            unique_flows[existing_index] = existing.model_copy(
+                update={
+                    "occurrences": (
+                        existing.occurrences + flow.occurrences
+                    )
+                }
+            )
 
         return unique_flows
+
+    @staticmethod
+    def _annotate_mapping_branches(
+        nodes: list[Node],
+        flows: list[DataFlow],
+    ) -> list[DataFlow]:
+        branch_by_node: dict[str, str] = {}
+
+        def visit(node: Node, branch_id: str = "common") -> None:
+            if node.type == "condition" and node.children:
+                for child in node.children:
+                    local_branch = f"{node.id}:{child.id}"
+                    child_branch_id = (
+                        local_branch
+                        if branch_id == "common"
+                        else f"{branch_id}/{local_branch}"
+                    )
+                    visit(child, child_branch_id)
+                return
+            branch_by_node[node.id] = branch_id
+            for child in node.children:
+                visit(child, branch_id)
+
+        for node in nodes:
+            visit(node)
+
+        annotated = []
+        for flow in flows:
+            branch_ids = {
+                branch_by_node[node_id]
+                for node_id in (flow.source.node_id, flow.target.node_id)
+                if node_id in branch_by_node
+                and branch_by_node[node_id] != "common"
+            }
+            branch_id = (
+                next(iter(branch_ids))
+                if len(branch_ids) == 1
+                else "cross-branch"
+                if branch_ids
+                else "common"
+            )
+            annotated.append(
+                flow.model_copy(update={"branch_id": branch_id})
+            )
+        return annotated
 
     def _flatten_nodes(self, nodes):
         result = []
@@ -198,7 +255,7 @@ class WorkatoRecipeParser:
         nodes: list[Node],
     ) -> list[Dependency]:
         dependencies = []
-        seen: set[tuple[str, str, str]] = set()
+        seen: dict[tuple[str, str, str], int] = {}
 
         def visit(node: Node) -> None:
             provider = node.provider
@@ -216,7 +273,8 @@ class WorkatoRecipeParser:
                     provider,
                 )
 
-                if key not in seen:
+                dependency_index = seen.get(key)
+                if dependency_index is None:
                     dependencies.append(
                         Dependency(
                             type=dependency_type,
@@ -226,9 +284,14 @@ class WorkatoRecipeParser:
                             ),
                             provider=provider,
                             reference=None,
+                            source_node_ids=[node.id],
                         )
                     )
-                    seen.add(key)
+                    seen[key] = len(dependencies) - 1
+                else:
+                    dependency = dependencies[dependency_index]
+                    if node.id not in dependency.source_node_ids:
+                        dependency.source_node_ids.append(node.id)
 
             for child in node.children:
                 visit(child)
@@ -252,26 +315,10 @@ class WorkatoRecipeParser:
 
     def _parse_response_schema(
         self,
-        schema: str | list[Any] | None,
+        schema: Any,
     ) -> dict[str, Any]:
-        if not schema:
-            return {}
-
-        if isinstance(schema, str):
-            try:
-                schema = json.loads(schema)
-            except (json.JSONDecodeError, TypeError):
-                return {}
-
-        if not isinstance(schema, list):
-            return {}
-
         result = {}
-
-        for field in schema:
-            if not isinstance(field, dict):
-                continue
-
+        for field in self._parse_schema(schema):
             name = field.get("name")
             if not isinstance(name, str) or not name:
                 continue
@@ -280,6 +327,7 @@ class WorkatoRecipeParser:
                 "label": field.get("label"),
                 "data_type": field.get("type"),
                 "required": not field.get("optional", False),
+                "allowed_values": self._schema_allowed_values(field),
             }
 
         return result
@@ -397,6 +445,14 @@ class WorkatoRecipeParser:
             strategy=strategy,
             retry=retry_config,
             actions=actions,
+            source_node_ids=[
+                node_id
+                for node_id in (
+                    try_block_id,
+                    catch_block.get("as"),
+                )
+                if isinstance(node_id, str) and node_id
+            ],
         )
 
     def _parse_retry_config(
@@ -413,6 +469,13 @@ class WorkatoRecipeParser:
             "retry_interval",
             catch_block.get("retry_interval"),
         )
+        retry_interval_unit = retry_options.get(
+            "retry_interval_unit",
+            retry_options.get(
+                "retry_interval_units",
+                catch_block.get("retry_interval_unit"),
+            ),
+        )
 
         try:
             max_attempts = int(max_retry_count or 0)
@@ -425,9 +488,18 @@ class WorkatoRecipeParser:
             interval = 0
 
         return RetryConfig(
+            configured=(
+                max_retry_count is not None
+                or retry_interval is not None
+            ),
             enabled=max_attempts > 0,
             max_attempts=max_attempts,
             interval=interval,
+            interval_unit=(
+                retry_interval_unit
+                if isinstance(retry_interval_unit, str)
+                else None
+            ),
         )
 
     def _parse_error_actions(
@@ -585,7 +657,11 @@ class WorkatoRecipeParser:
         input_config = self._as_dict(code.get("input"))
         request = self._as_dict(input_config.get("request"))
 
-        schema = request.get("schema")
+        schema = (
+            request.get("schema")
+            or request.get("body_schema")
+            or request.get("body")
+        )
 
         if not schema:
             return []
@@ -613,6 +689,7 @@ class WorkatoRecipeParser:
                     "optional",
                     False,
                 ),
+                allowed_values=self._schema_allowed_values(field),
             )
             for field in fields
         ]
@@ -663,6 +740,7 @@ class WorkatoRecipeParser:
                             "optional",
                             False,
                         ),
+                        allowed_values=self._schema_allowed_values(field),
                     )
                 )
 
@@ -679,18 +757,93 @@ class WorkatoRecipeParser:
         if isinstance(schema, list):
             return self._as_blocks(schema)
 
-        try:
-            parsed = json.loads(schema)
-        except (
-            json.JSONDecodeError,
-            TypeError,
-        ):
-            return []
+        if isinstance(schema, str):
+            try:
+                schema = json.loads(schema)
+            except (json.JSONDecodeError, TypeError):
+                return []
 
-        if isinstance(parsed, list):
-            return self._as_blocks(parsed)
+        if isinstance(schema, list):
+            return self._as_blocks(schema)
+        if not isinstance(schema, dict):
+            return []
+        if isinstance(schema.get("schema"), (list, dict, str)):
+            return self._parse_schema(schema["schema"])
+        if isinstance(schema.get("body"), (list, dict, str)):
+            return self._parse_schema(schema["body"])
+        if isinstance(schema.get("properties"), dict):
+            return self._flatten_json_schema(schema)
+        if isinstance(schema.get("name"), str):
+            return [schema]
 
         return []
+
+    @classmethod
+    def _flatten_json_schema(
+        cls,
+        schema: dict[str, Any],
+        prefix: str = "",
+        parent_required: bool = True,
+    ) -> list[dict[str, Any]]:
+        properties = schema.get("properties")
+        if not isinstance(properties, dict):
+            return []
+        required_names = schema.get("required", [])
+        required_names = (
+            set(required_names)
+            if isinstance(required_names, list)
+            else set()
+        )
+        result: list[dict[str, Any]] = []
+        for name, definition in properties.items():
+            if not isinstance(name, str) or not isinstance(definition, dict):
+                continue
+            path = f"{prefix}.{name}" if prefix else name
+            is_required = parent_required and name in required_names
+            data_type = definition.get("type")
+            nested_schema = definition
+            if data_type == "array":
+                items = definition.get("items")
+                if isinstance(items, dict):
+                    nested_schema = items
+                    nested_prefix = f"{path}[]"
+                else:
+                    nested_prefix = path
+            else:
+                nested_prefix = path
+            if isinstance(data_type, list):
+                data_type = " or ".join(
+                    item for item in data_type if isinstance(item, str)
+                )
+            result.append(
+                {
+                    "name": path,
+                    "label": definition.get("title"),
+                    "type": data_type
+                    or ("object" if "properties" in definition else None),
+                    "optional": not is_required,
+                    "enum": definition.get("enum", []),
+                }
+            )
+            result.extend(
+                cls._flatten_json_schema(
+                    nested_schema,
+                    prefix=nested_prefix,
+                    parent_required=is_required,
+                )
+            )
+        return result
+
+    @staticmethod
+    def _schema_allowed_values(field: dict[str, Any]) -> list[str]:
+        values = field.get("enum", field.get("allowed_values", []))
+        if not isinstance(values, list):
+            return []
+        return [
+            str(value)
+            for value in values
+            if isinstance(value, (str, int, float, bool))
+        ][:50]
 
     # ------------------------------------------------------------------
     # NODES
@@ -706,7 +859,9 @@ class WorkatoRecipeParser:
         for block in self._as_blocks(blocks):
             keyword = block.get("keyword")
             if not isinstance(keyword, str):
-                continue
+                if not block:
+                    continue
+                keyword = "unknown"
 
             sequence = self._to_int(
                 block.get("number"),
@@ -755,6 +910,20 @@ class WorkatoRecipeParser:
             outputs = {}
 
             condition = self._parse_condition(block)
+            raw_uuid = block.get("uuid")
+            node_uuid = raw_uuid if isinstance(raw_uuid, str) else None
+            coverage_reason = None
+            if node_type == "unsupported":
+                coverage_reason = (
+                    "Missing or invalid Workato keyword."
+                    if keyword == "unknown"
+                    else f"Unsupported Workato keyword: {keyword}"
+                )
+            elif keyword == "if" and condition is None:
+                coverage_reason = (
+                    "Unsupported condition structure: expected a compound "
+                    "condition."
+                )
 
             nested_blocks = self._as_blocks(block.get("block"))
             catch_blocks = []
@@ -778,6 +947,8 @@ class WorkatoRecipeParser:
                 id=node_id,
                 sequence=sequence,
                 type=node_type,
+                uuid=node_uuid,
+                coverage_reason=coverage_reason,
                 provider=provider,
                 operation=operation,
                 source_operation=source_operation,

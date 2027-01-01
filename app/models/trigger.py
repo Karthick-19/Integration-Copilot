@@ -6,6 +6,7 @@ class TriggerInput(BaseModel):
     label: str | None = None
     data_type: str | None = None
     required: bool = False
+    allowed_values: list[str] = Field(default_factory=list)
 
 
 class TriggerOutput(BaseModel):
@@ -13,6 +14,7 @@ class TriggerOutput(BaseModel):
     label: str | None = None
     data_type: str | None = None
     required: bool = False
+    allowed_values: list[str] = Field(default_factory=list)
 
 
 class Trigger(BaseModel):

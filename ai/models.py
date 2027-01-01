@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -11,9 +11,11 @@ class SafeInput(_StrictModel):
     name: str
     data_type: str | None = None
     required: bool = False
+    allowed_values: list[str] = Field(default_factory=list)
 
 
 class SafeProcessingStep(_StrictModel):
+    source_node_id: str
     type: str
     label: str | None = None
     provider: str | None = None
@@ -26,17 +28,20 @@ SafeProcessingStep.model_rebuild()
 
 
 class SafeBusinessRule(_StrictModel):
+    source_node_id: str | None = None
     condition: str
     actions: list[str] = Field(default_factory=list)
 
 
 class SafeDataFlow(_StrictModel):
+    source_node_ids: list[str] = Field(default_factory=list)
     source_path: str
     target_path: str
     transformation_type: str
 
 
 class SafeErrorHandling(_StrictModel):
+    source_node_ids: list[str] = Field(default_factory=list)
     strategy: str
     retry_enabled: bool
     max_attempts: int
@@ -45,6 +50,7 @@ class SafeErrorHandling(_StrictModel):
 
 
 class SafeResponse(_StrictModel):
+    source_node_id: str | None = None
     status_code: int
     type: str
     fields: list[str] = Field(default_factory=list)
@@ -84,6 +90,17 @@ class AIAnalysis(_StrictModel):
     risks: list[str] = Field(default_factory=list)
     operational_considerations: list[str] = Field(default_factory=list)
     recommendations: list[str] = Field(default_factory=list)
+    insights: list["AIInsight"] = Field(default_factory=list)
 
     def to_json_dict(self) -> dict[str, Any]:
         return self.model_dump(mode="json")
+
+
+class AIInsight(_StrictModel):
+    category: str
+    severity: Literal["INFO", "LOW", "MEDIUM", "HIGH"] = "INFO"
+    summary: str
+    source_node_ids: list[str] = Field(default_factory=list)
+
+
+AIAnalysis.model_rebuild()

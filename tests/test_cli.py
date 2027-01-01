@@ -39,7 +39,7 @@ def test_cli_analyzes_recipe_and_prints_markdown(capsys):
 
     assert exit_code == 0
     assert output.out.startswith("# IT support\n")
-    assert "## Business Rules" in output.out
+    assert "## 7. Business Rules" in output.out
     assert output.err == ""
 
 
@@ -83,7 +83,17 @@ def test_cli_ai_flag_uses_deterministic_mode_when_unavailable(
 
 def test_cli_ai_flag_includes_mocked_analysis(capsys):
     client = FakeCompletionClient(
-        json.dumps({"summary": "Receives IT support requests."})
+        json.dumps(
+            {
+                "insights": [
+                    {
+                        "category": "Processing",
+                        "summary": "Receives IT support requests.",
+                        "source_node_ids": ["node-1"],
+                    }
+                ]
+            }
+        )
     )
     pipeline = AnalysisPipeline(ai_analyzer=AIAnalyzer(client))
 
@@ -94,7 +104,7 @@ def test_cli_ai_flag_includes_mocked_analysis(capsys):
     output = capsys.readouterr()
 
     assert exit_code == 0
-    assert "## AI Analysis" in output.out
+    assert "## 15. Developer Insights" in output.out
     assert "Receives IT support requests." in output.out
     assert client.calls == 1
 

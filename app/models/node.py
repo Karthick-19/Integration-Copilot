@@ -9,6 +9,8 @@ class Node(BaseModel):
     id: str
     sequence: int
     type: str
+    uuid: str | None = None
+    coverage_reason: str | None = None
     provider: str | None = None
     operation: str | None = None
     source_operation: str | None = None

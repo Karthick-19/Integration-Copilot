@@ -32,9 +32,9 @@ def test_end_to_end_file_pipeline_generates_markdown():
     assert result.ai_status == "not_requested"
     assert result.analysis is None
     assert "# IT support" in result.markdown
-    assert "## Business Rules" in result.markdown
-    assert "## Dependencies" in result.markdown
-    assert "### 200 — Success" in result.markdown
+    assert "## 7. Business Rules" in result.markdown
+    assert "## 9. Dependencies" in result.markdown
+    assert "### HTTP 200 — Success" in result.markdown
 
 
 def test_pipeline_accepts_loaded_recipe_json():
@@ -54,16 +54,22 @@ def test_pipeline_without_configured_ai_returns_deterministic_docs():
 
     assert result.ai_status == "unavailable"
     assert result.analysis is None
-    assert "## Processing Flow" in result.markdown
-    assert "## AI Analysis" not in result.markdown
+    assert "## 6. End-to-End Processing" in result.markdown
+    assert "## 15. Developer Insights" in result.markdown
 
 
 def test_pipeline_with_mocked_ai_appends_analysis():
     client = FakeCompletionClient(
         json.dumps(
             {
-                "summary": "Receives and processes IT support requests.",
-                "risks": ["The contract does not define a retry limit."],
+                "insights": [
+                    {
+                        "category": "Processing",
+                        "severity": "INFO",
+                        "summary": "Receives and processes IT support requests.",
+                        "source_node_ids": ["node-1"],
+                    }
+                ]
             }
         )
     )
@@ -74,16 +80,41 @@ def test_pipeline_with_mocked_ai_appends_analysis():
     assert client.calls == 1
     assert result.ai_status == "completed"
     assert result.analysis is not None
-    assert result.analysis.summary == (
-        "Receives and processes IT support requests."
-    )
-    assert "## AI Analysis" in result.markdown
-    assert "The contract does not define a retry limit." in result.markdown
+    assert result.analysis.summary == ""
+    assert result.analysis.insights[0].source_node_ids == ["node-1"]
+    assert "## 15. Developer Insights" in result.markdown
+    assert "Receives and processes IT support requests." in result.markdown
     assert "support@example.com" not in client.user_prompt
 
 
+def test_pipeline_falls_back_when_ai_returns_unknown_citation():
+    client = FakeCompletionClient(
+        json.dumps(
+            {
+                "insights": [
+                    {
+                        "category": "Processing",
+                        "summary": "Unsupported citation.",
+                        "source_node_ids": ["unknown-node"],
+                    }
+                ]
+            }
+        )
+    )
+    pipeline = AnalysisPipeline(ai_analyzer=AIAnalyzer(client))
+
+    result = pipeline.analyze_file(RECIPE_PATH, include_ai=True)
+
+    assert result.ai_status == "invalid_response"
+    assert result.ai_error is not None
+    assert "source node IDs" in result.ai_error
+    assert result.analysis is None
+    assert result.documentation.title == "IT support"
+    assert "AI analysis was rejected" in result.markdown
+
+
 def test_pipeline_does_not_call_configured_ai_unless_requested():
-    client = FakeCompletionClient('{"summary": "unused"}')
+    client = FakeCompletionClient('{"insights": []}')
     pipeline = AnalysisPipeline(ai_analyzer=AIAnalyzer(client))
 
     result = pipeline.analyze_file(RECIPE_PATH)
@@ -123,3 +154,4 @@ def test_pipeline_result_serializes_for_future_api_use():
     assert serialized["documentation"]["title"] == "IT support"
     assert serialized["analysis"] is None
     assert serialized["ai_status"] == "not_requested"
+    assert serialized["ai_error"] is None

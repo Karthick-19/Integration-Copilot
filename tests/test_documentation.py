@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 from app.models.node import Node
+from app.models.data_flow import DataFlow, DataFlowEndpoint, Transformation
 from documentation import DocumentationGenerator, MarkdownRenderer
 from parsers.workato.recipe_parser import WorkatoRecipeParser
 
@@ -152,18 +153,24 @@ def test_markdown_contains_deterministic_contract_sections():
     markdown = MarkdownRenderer().render(build_documentation())
 
     assert "# IT support" in markdown
-    assert "## Processing Flow" in markdown
-    assert "## Flow Diagram" in markdown
+    assert "## 2. Architecture" in markdown
+    assert "## 6. End-to-End Processing" in markdown
+    assert "## 7. Business Rules" in markdown
+    assert "## 17. Complete Field Mapping" in markdown
+    assert "## 14. Recipe Audit / Potential Bugs (Static Analysis)" in markdown
     assert "```mermaid" in markdown
     assert "flowchart TD" in markdown
-    assert "- **Type:** API" in markdown
+    assert "| Trigger | api — receive_request |" in markdown
     assert "Workato API Platform — Return response" in markdown
     assert "request.priority = High" in markdown
-    assert "## Dependencies" in markdown
-    assert "## Error Handling" in markdown
-    assert "## Responses" in markdown
-    assert "### 200 — Success" in markdown
-    assert "### 400 — Error" in markdown
+    assert "## 9. Dependencies" in markdown
+    assert "## 10. Error Handling" in markdown
+    assert "## 11. Response Contract" in markdown
+    assert "### HTTP 200 — Success" in markdown
+    assert "### HTTP 400 — Error" in markdown
+    assert "Illustrative JSON example" in markdown
+    assert '"ticket_id": "<string>"' in markdown
+    assert "Inputs not specified" not in markdown
 
 
 def test_markdown_humanizes_rule_actions_flow_and_error_scope():
@@ -172,36 +179,103 @@ def test_markdown_humanizes_rule_actions_flow_and_error_scope():
         DocumentationGenerator().generate(contract)
     )
 
-    assert "### Rule 3" in markdown
-    assert "- **Actions:**" in markdown
-    assert "  - Send email" in markdown
+    assert "| R-03 — Send email |" in markdown
     assert "Google Sheets — Search records" in markdown
     assert "Workato Database — Create record" in markdown
     assert "parameters.63741592_d513_4cc8_88fb_b45db8ff0514" not in markdown
-    assert "`ticket_id`" in markdown
-    assert "TRY / CATCH block" in markdown
-    assert "bd3604bf" not in markdown
-    assert "26c8927c" not in markdown
-    assert "a2f0c775" not in markdown
+    assert "ticket_id" in markdown
+    assert "— Try:**" in markdown
+    assert "— Catch:**" in markdown
+    assert "bd3604bf" in markdown
+    assert "26c8927c" in markdown
+    assert "a2f0c775" in markdown
 
 
 def test_markdown_groups_data_flows_by_target_operation():
     markdown = MarkdownRenderer().render(build_documentation())
 
-    assert (
-        "### API request → Google Sheets — Search records"
-        in markdown
+    assert "### Response Mapping" in markdown
+    assert "| Source | Target | Repeats over | Branches | Classification | Exact expression |" in markdown
+    assert "### Common Canonical Mappings" in markdown
+    assert "### Branch Overrides / Diffs" in markdown
+    assert "`request.emp_id`" in markdown
+    assert "`data.col_emp_id`" in markdown
+    assert "### Invoice Lines" in markdown
+    assert "Repeats over" in markdown
+    assert "current_item" not in markdown
+
+
+def test_markdown_normalizes_internal_workato_mapping_tokens():
+    contract = WorkatoRecipeParser().parse({})
+    contract.data_flows = [
+        DataFlow(
+            source=DataFlowEndpoint(
+                node_id="source-node",
+                path="rows.current_item.customefields",
+            ),
+            target=DataFlowEndpoint(
+                node_id="target-node",
+                path="document.lines",
+            ),
+            transformation=Transformation(
+                type="formula",
+                expression="rows.____source; unresolved value",
+            ),
+        )
+    ]
+
+    markdown = MarkdownRenderer().render(
+        DocumentationGenerator().generate(contract)
     )
-    assert "| Source field | Target field | Transformation |" in markdown
-    assert (
-        "| `API request` · `request.emp_id` | `data.col_emp_id` | Direct |"
-        in markdown
-    )
-    assert (
-        "### Lookup Table — Lookup record + API request → "
-        "Gmail — Send email"
-    ) in markdown
-    assert "| `body` | Formula:" in markdown
+
+    assert "[each item]" in markdown
+    assert "Repeats over" in markdown
+    assert "customefields (source typo)" in markdown
+    assert "value not resolved by parser" in markdown
+    assert "unresolved value" not in markdown
+    assert "current_item" not in markdown
+    assert "____source" not in markdown
+
+
+def test_static_audit_reports_heuristics_separately_from_ai_insights():
+    contract = WorkatoRecipeParser().parse({})
+    contract.data_flows = [
+        DataFlow(
+            source=DataFlowEndpoint(
+                node_id="source-node",
+                path="request.buyer.countryCode",
+            ),
+            target=DataFlowEndpoint(
+                node_id="target-node",
+                path="invoice.supplier.country",
+            ),
+            transformation=Transformation(type="direct"),
+        ),
+        DataFlow(
+            source=DataFlowEndpoint(
+                node_id="list-node",
+                path="request.items[0].name",
+            ),
+            target=DataFlowEndpoint(
+                node_id="list-target",
+                path="invoice.items.name",
+            ),
+            transformation=Transformation(type="direct"),
+        ),
+    ]
+
+    documentation = DocumentationGenerator().generate(contract)
+    findings = documentation.static_findings
+    markdown = MarkdownRenderer().render(documentation)
+
+    assert {finding.category for finding in findings} == {
+        "Mapping review",
+        "List indexing",
+    }
+    assert all(finding.source_node_ids for finding in findings)
+    assert "## 14. Recipe Audit / Potential Bugs (Static Analysis)" in markdown
+    assert "Static-analysis heuristics are review prompts, not confirmed bugs." in markdown
+    assert "No source-cited AI developer insights were returned." in markdown
 
 
 def test_markdown_escapes_pipe_characters_in_data_flow_table_cells():

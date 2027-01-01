@@ -16,7 +16,19 @@
           <span class="brand-mark" aria-hidden="true">IC</span>
           <span>Integration Copilot</span>
         </a>
-        <span class="version-tag">WORKATO RECIPE ANALYZER</span>
+        <div class="header-actions">
+          <span class="version-tag">WORKATO RECIPE ANALYZER</span>
+          <button
+            id="theme-toggle"
+            class="theme-toggle"
+            type="button"
+            aria-pressed="false"
+            aria-label="Switch to dark theme"
+          >
+            <span aria-hidden="true">◐</span>
+            <span class="theme-toggle-label">Dark theme</span>
+          </button>
+        </div>
       </header>
 
       <section class="hero" aria-labelledby="page-title">
@@ -89,6 +101,48 @@
           <dl id="integration-metadata" class="metadata-grid"></dl>
         </article>
 
+        <div class="results-grid" id="understanding-first">
+          <article class="result-card">
+            <h3><span class="card-icon">01</span> At a glance</h3>
+            <div id="at-a-glance"></div>
+          </article>
+          <article class="result-card">
+            <h3><span class="card-icon">02</span> Documentation quality</h3>
+            <div id="documentation-quality"></div>
+          </article>
+          <article class="result-card wide-card">
+            <h3><span class="card-icon">03</span> Architecture</h3>
+            <div
+              id="architecture-diagram"
+              class="flow-diagram"
+              role="region"
+              aria-label="High-level integration architecture"
+            ></div>
+          </article>
+          <article class="result-card wide-card">
+            <h3><span class="card-icon">04</span> Supported scenarios</h3>
+            <div id="supported-scenarios"></div>
+            <div
+              id="scenario-routing-diagram"
+              class="flow-diagram"
+              role="region"
+              aria-label="Scenario routing diagram"
+            ></div>
+          </article>
+          <article class="result-card wide-card">
+            <h3><span class="card-icon">05</span> Key transformations</h3>
+            <div id="key-transformations"></div>
+          </article>
+          <article class="result-card wide-card">
+            <h3><span class="card-icon">06</span> Documentation gaps</h3>
+            <div id="documentation-gaps"></div>
+          </article>
+          <article class="result-card wide-card">
+            <h3><span class="card-icon">07</span> Recipe audit · static analysis</h3>
+            <div id="static-findings"></div>
+          </article>
+        </div>
+
         <div class="results-grid">
           <article class="result-card">
             <h3><span class="card-icon">01</span> Trigger</h3>
@@ -107,16 +161,22 @@
           </article>
           <article class="result-card wide-card">
             <h3><span class="card-icon">03</span> Processing flow</h3>
-            <div id="processing-flow" class="flow-tree"></div>
+            <details class="disclosure">
+              <summary>Detailed recipe steps</summary>
+              <div id="processing-flow" class="flow-tree"></div>
+            </details>
           </article>
           <article class="result-card wide-card">
             <h3><span class="card-icon">04</span> Flow diagram</h3>
-            <div
-              id="flow-diagram"
-              class="flow-diagram"
-              role="region"
-              aria-label="Deterministic integration flow diagram"
-            ></div>
+            <details class="disclosure">
+              <summary>Detailed flow diagram</summary>
+              <div
+                id="flow-diagram"
+                class="flow-diagram"
+                role="region"
+                aria-label="Deterministic integration flow diagram"
+              ></div>
+            </details>
           </article>
           <article class="result-card">
             <h3><span class="card-icon">05</span> Business rules</h3>
@@ -135,7 +195,7 @@
             <div id="responses" class="responses-grid"></div>
           </article>
           <article class="result-card wide-card" id="ai-card">
-            <h3><span class="card-icon">09</span> AI analysis</h3>
+            <h3><span class="card-icon">09</span> Developer insights</h3>
             <div id="ai-analysis"></div>
           </article>
         </div>

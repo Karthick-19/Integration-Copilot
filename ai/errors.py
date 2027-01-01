@@ -4,6 +4,10 @@ class AIProviderError(RuntimeError):
         self.status_code = status_code
 
 
+class AIResponseValidationError(ValueError):
+    """Raised when AI output fails source-citation requirements."""
+
+
 def map_provider_error(status_code: int) -> AIProviderError:
     if status_code == 401 or status_code == 403:
         return AIProviderError(

@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+from app.models.data_flow import DataFlow, DataFlowEndpoint, Transformation
+from app.models.node import Node
 from documentation import DocumentationGenerator, MarkdownRenderer
 from parsers.workato.recipe_parser import (
     WorkatoRecipeParser,
@@ -851,6 +853,105 @@ def test_response_schemas_include_defined_fields():
     }
 
 
+def test_mapping_flows_receive_branch_ids():
+    condition = Node(
+        id="route",
+        sequence=1,
+        type="condition",
+        children=[
+            Node(id="invoice-branch", sequence=2, type="action"),
+            Node(id="credit-branch", sequence=3, type="action"),
+        ],
+    )
+    flows = [
+        DataFlow(
+            source=DataFlowEndpoint(node_id="invoice-branch", path="input.kind"),
+            target=DataFlowEndpoint(node_id="invoice-branch", path="document.type"),
+            transformation=Transformation(type="direct"),
+        ),
+        DataFlow(
+            source=DataFlowEndpoint(node_id="trigger", path="input.shared"),
+            target=DataFlowEndpoint(node_id="trigger", path="output.shared"),
+            transformation=Transformation(type="direct"),
+        ),
+    ]
+
+    annotated = WorkatoRecipeParser._annotate_mapping_branches(
+        [condition],
+        flows,
+    )
+
+    assert annotated[0].branch_id == "route:invoice-branch"
+    assert annotated[1].branch_id == "common"
+
+
+def test_request_and_response_json_schemas_preserve_nested_fields_and_enums():
+    recipe = {
+        "code": {
+            "provider": "workato_api_platform",
+            "name": "receive_request",
+            "input": {
+                "request": {
+                    "body": {
+                        "type": "object",
+                        "required": ["documentType", "items"],
+                        "properties": {
+                            "documentType": {
+                                "type": "string",
+                                "enum": ["INVOICE", "CREDIT_NOTE"],
+                            },
+                            "items": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": ["amount"],
+                                    "properties": {
+                                        "amount": {"type": "number"},
+                                        "serviceDate": {
+                                            "type": "string",
+                                            "format": "date",
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    }
+                },
+                "response": {
+                    "responses": [
+                        {
+                            "http_status_code": 200,
+                            "body_schema": {
+                                "type": "object",
+                                "required": ["status"],
+                                "properties": {
+                                    "status": {
+                                        "type": "string",
+                                        "enum": ["Success", "Error"],
+                                    }
+                                },
+                            },
+                        }
+                    ]
+                },
+            },
+        }
+    }
+
+    contract = WorkatoRecipeParser().parse(recipe)
+    inputs = {field.name: field for field in contract.trigger.inputs}
+    response = contract.responses[0]
+
+    assert inputs["documentType"].required
+    assert inputs["documentType"].allowed_values == [
+        "INVOICE",
+        "CREDIT_NOTE",
+    ]
+    assert inputs["items[].amount"].required
+    assert not inputs["items[].serviceDate"].required
+    assert response.body["status"]["allowed_values"] == ["Success", "Error"]
+
+
 def test_response_definitions_have_no_source_node():
     parser = WorkatoRecipeParser()
     contract = parser.parse_file(RECIPE_PATH)
@@ -1052,9 +1153,8 @@ def test_condition_normalizes_both_sides_and_groups_actions():
     markdown = MarkdownRenderer().render(
         DocumentationGenerator().generate(contract)
     )
-    assert markdown.count("### Rule 1") == 1
-    assert markdown.count("  - Send email") == 2
-    assert "  - Create record" in markdown
+    assert markdown.count("| R-01 — Send email |") == 1
+    assert "send email; send email; create record" in markdown
 
 
 def test_mapper_data_flows_exist():

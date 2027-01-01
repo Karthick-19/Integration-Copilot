@@ -8,11 +8,65 @@ const errorMessage = document.querySelector("#error-message");
 const results = document.querySelector("#results");
 const downloadMarkdownButton = document.querySelector("#download-markdown");
 const downloadJsonButton = document.querySelector("#download-json");
+const themeToggle = document.querySelector("#theme-toggle");
+const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 
 let selectedFile = null;
 let latestResult = null;
-let flowDiagramRenderId = 0;
-let mermaidInitialized = false;
+const flowDiagramRenderIds = new Map();
+const flowDiagramSources = new Map();
+let mermaidTheme = null;
+
+function getSavedTheme() {
+  try {
+    return window.localStorage.getItem("integration-copilot-theme");
+  } catch {
+    return null;
+  }
+}
+
+function applyTheme(theme, {persist = false} = {}) {
+  const isDark = theme === "dark";
+  document.documentElement.dataset.theme = isDark ? "dark" : "light";
+  document.documentElement.style.colorScheme = isDark ? "dark" : "light";
+  themeToggle.setAttribute("aria-pressed", String(isDark));
+  themeToggle.setAttribute(
+    "aria-label",
+    `Switch to ${isDark ? "light" : "dark"} theme`,
+  );
+  themeToggle.querySelector(".theme-toggle-label").textContent =
+    isDark ? "Light theme" : "Dark theme";
+  themeColorMeta.setAttribute("content", isDark ? "#101827" : "#f5f7fb");
+  if (persist) {
+    try {
+      window.localStorage.setItem("integration-copilot-theme", theme);
+    } catch {
+      // Theme remains active when browser storage is unavailable.
+    }
+  }
+}
+
+const savedTheme = getSavedTheme();
+const systemPrefersDark = window.matchMedia?.(
+  "(prefers-color-scheme: dark)",
+).matches;
+applyTheme(
+  savedTheme === "dark" || savedTheme === "light"
+    ? savedTheme
+    : systemPrefersDark
+      ? "dark"
+      : "light",
+);
+
+themeToggle.addEventListener("click", () => {
+  applyTheme(
+    document.documentElement.dataset.theme === "dark" ? "light" : "dark",
+    {persist: true},
+  );
+  for (const [containerId, source] of flowDiagramSources) {
+    void renderFlowDiagram(source, containerId);
+  }
+});
 
 function makeElement(tag, className, text) {
   const element = document.createElement(tag);
@@ -118,7 +172,9 @@ function renderFlowStep(step, providerNames) {
   if (step.provider) {
     parts.push(providerNames.get(step.provider) || step.provider);
   }
-  parts.push(step.name || step.operation || step.type || "Step");
+  parts.push(
+    normalizeWorkatoText(step.name || step.operation || step.type || "Step"),
+  );
   line.append(
     document.createTextNode(" "),
     makeElement("span", "flow-title", parts.join(" - ")),
@@ -145,9 +201,11 @@ function renderFlowStep(step, providerNames) {
   return item;
 }
 
-async function renderFlowDiagram(source) {
-  const container = document.querySelector("#flow-diagram");
-  const renderId = ++flowDiagramRenderId;
+async function renderFlowDiagram(source, containerId = "flow-diagram") {
+  const container = document.getElementById(containerId);
+  flowDiagramSources.set(containerId, source);
+  const renderId = (flowDiagramRenderIds.get(containerId) || 0) + 1;
+  flowDiagramRenderIds.set(containerId, renderId);
   container.replaceChildren();
 
   if (!source) {
@@ -171,20 +229,24 @@ async function renderFlowDiagram(source) {
   }
 
   try {
-    if (!mermaidInitialized) {
+    const activeTheme = document.documentElement.dataset.theme === "dark"
+      ? "dark"
+      : "default";
+    if (mermaidTheme !== activeTheme) {
       mermaidRenderer.initialize({
         startOnLoad: false,
         securityLevel: "strict",
+        theme: activeTheme,
         flowchart: {htmlLabels: false},
       });
-      mermaidInitialized = true;
+      mermaidTheme = activeTheme;
     }
 
     const {svg} = await mermaidRenderer.render(
-      `integration-flow-${renderId}`,
+      `integration-${containerId}-${renderId}`,
       source,
     );
-    if (renderId !== flowDiagramRenderId) {
+    if (renderId !== flowDiagramRenderIds.get(containerId)) {
       return;
     }
 
@@ -192,7 +254,7 @@ async function renderFlowDiagram(source) {
     renderedDiagram.innerHTML = svg;
     container.replaceChildren(renderedDiagram);
   } catch (error) {
-    if (renderId !== flowDiagramRenderId) {
+    if (renderId !== flowDiagramRenderIds.get(containerId)) {
       return;
     }
     console.error("Could not render the generated Mermaid flow diagram.", error);
@@ -209,7 +271,13 @@ async function renderFlowDiagram(source) {
 
 function renderRule(rule, index) {
   const card = makeElement("article", "rule-card");
-  card.append(makeElement("h4", "", `Rule ${index + 1}`));
+  const ruleLabel = rule.id || `Rule ${index + 1}`;
+  card.append(
+    makeElement("h4", "", `${ruleLabel}${rule.name ? ` — ${rule.name}` : ""}`),
+  );
+  if (rule.category) {
+    addDetail(card, "Category", rule.category);
+  }
   addDetail(
     card,
     "Condition",
@@ -230,6 +298,12 @@ function renderRule(rule, index) {
     const label = makeElement("p", "detail-line");
     label.append(makeElement("strong", "", "Actions"));
     card.append(label, actions);
+  }
+  if (rule.occurrences !== undefined) {
+    addDetail(card, "Occurrences", String(rule.occurrences));
+  }
+  if (rule.source_node_ids?.length) {
+    addDetail(card, "Source nodes", rule.source_node_ids.join(", "));
   }
   return card;
 }
@@ -270,8 +344,30 @@ function humanize(value) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function normalizeWorkatoText(value) {
+  return String(value || "")
+    .replaceAll("____source", "Repeats over")
+    .replace(/\.current_item(?=\.|$)/g, "[each item]")
+    .replace(/\bunresolved value\b/gi, "value not resolved by parser")
+    .replace(/\bcustomefields\b/gi, "$& (source typo)");
+}
+
+function repeatsOver(flow) {
+  for (const path of [flow.source.path, flow.target.path]) {
+    const currentItem = path.indexOf(".current_item");
+    if (currentItem >= 0) {
+      return path.slice(0, currentItem);
+    }
+    const sourceToken = path.indexOf("____source");
+    if (sourceToken >= 0) {
+      return path.slice(0, sourceToken).replace(/\.$/, "");
+    }
+  }
+  return "—";
+}
+
 function formatCondition(condition) {
-  return String(condition || "").replace(/\s+(AND|OR)\s+/g, "\n$1 ");
+  return normalizeWorkatoText(condition).replace(/\s+(AND|OR)\s+/g, "\n$1 ");
 }
 
 function groupDataFlows(flows) {
@@ -299,14 +395,14 @@ function renderDataFlowGroup(targetNodeId, flows, nodeLabels) {
   const title = sourceLabels.length > 0
     ? `${sourceLabels.join(" + ")} → ${target}`
     : target;
-  const section = makeElement("section", "data-flow-group");
-  section.append(makeElement("h4", "data-flow-group-title", title));
+  const section = makeElement("details", "data-flow-group mapping-detail");
+  section.append(makeElement("summary", "data-flow-group-title", title));
 
   const tableWrapper = makeElement("div", "data-flow-table-wrap");
   const table = makeElement("table", "data-flow-table");
   const head = makeElement("thead");
   const headerRow = makeElement("tr");
-  for (const label of ["Source field", "Target field", "Transformation"]) {
+  for (const label of ["Source field", "Target field", "Repeats over", "Branch", "Transformation", "Occurrences", "Source nodes"]) {
     const header = makeElement("th", "", label);
     header.scope = "col";
     headerRow.append(header);
@@ -323,10 +419,16 @@ function renderDataFlowGroup(targetNodeId, flows, nodeLabels) {
         "data-flow-source-name",
         nodeLabels.get(flow.source.node_id) || "Integration step",
       ),
-      makeElement("code", "", flow.source.path),
+      makeElement("code", "", normalizeWorkatoText(flow.source.path)),
     );
     const targetCell = makeElement("td");
-    targetCell.append(makeElement("code", "", flow.target.path));
+    targetCell.append(makeElement("code", "", normalizeWorkatoText(flow.target.path)));
+    const repeatsCell = makeElement("td", "", repeatsOver(flow));
+    const branchCell = makeElement(
+      "td",
+      "",
+      flow.branch_id || "common",
+    );
     const transformationCell = makeElement("td");
     transformationCell.append(
       makeElement(
@@ -335,7 +437,18 @@ function renderDataFlowGroup(targetNodeId, flows, nodeLabels) {
         humanize(flow.transformation?.type || "unknown"),
       ),
     );
-    row.append(sourceCell, targetCell, transformationCell);
+    if (flow.transformation?.expression) {
+      transformationCell.append(
+        makeElement("code", "", normalizeWorkatoText(flow.transformation.expression)),
+      );
+    }
+    const occurrencesCell = makeElement("td", "", String(flow.occurrences || 1));
+    const sourceNodesCell = makeElement(
+      "td",
+      "",
+      [flow.source.node_id, flow.target.node_id].filter(Boolean).join(", "),
+    );
+    row.append(sourceCell, targetCell, repeatsCell, branchCell, transformationCell, occurrencesCell, sourceNodesCell);
     body.append(row);
   }
 
@@ -363,7 +476,7 @@ function renderResponse(response) {
   return card;
 }
 
-function renderAiAnalysis(analysis, aiStatus) {
+function renderAiAnalysis(analysis, aiStatus, aiError) {
   const container = document.querySelector("#ai-analysis");
   container.replaceChildren();
 
@@ -377,6 +490,16 @@ function renderAiAnalysis(analysis, aiStatus) {
     );
     return;
   }
+  if (aiStatus === "invalid_response") {
+    container.append(
+      makeElement(
+        "p",
+        "ai-copy",
+        `AI analysis was rejected: ${aiError || "source citation validation failed."} Deterministic documentation is still available; retry AI analysis or disable AI for this request.`,
+      ),
+    );
+    return;
+  }
   if (aiStatus === "not_requested" || !analysis) {
     container.append(
       makeElement("p", "ai-copy", "AI analysis was not requested."),
@@ -384,50 +507,251 @@ function renderAiAnalysis(analysis, aiStatus) {
     return;
   }
 
+  if (analysis.insights && analysis.insights.length > 0) {
+    const table = makeSummaryTable(
+      ["Category", "Severity", "Insight", "Source nodes"],
+      analysis.insights.map((insight) => [
+        insight.category,
+        insight.severity,
+        insight.summary,
+        (insight.source_node_ids || []).join(", "),
+      ]),
+    );
+    container.append(table);
+    return;
+  }
   container.append(
     makeElement(
       "p",
       "ai-copy",
-      "AI-generated commentary may be inaccurate. Verify it against the "
-        + "deterministic documentation and source recipe.",
+      "No source-cited AI developer insights were returned.",
     ),
   );
+}
 
-  const textSections = [
-    ["Summary", analysis.summary],
-    ["Business purpose", analysis.business_purpose],
-    ["Processing explanation", analysis.processing_explanation],
-    ["Complex logic", analysis.complex_logic_explanation],
-  ];
-  const listSections = [
-    ["Business rule explanations", analysis.business_rule_explanations],
-    ["Potential risks", analysis.risks],
-    ["Operational considerations", analysis.operational_considerations],
-    ["Recommendations", analysis.recommendations],
-  ];
+function makeSummaryTable(headers, rows) {
+  const wrapper = makeElement("div", "summary-table-wrap");
+  const table = makeElement("table", "summary-table");
+  const head = makeElement("thead");
+  const headerRow = makeElement("tr");
+  for (const label of headers) {
+    const cell = makeElement("th", "", label);
+    cell.scope = "col";
+    headerRow.append(cell);
+  }
+  head.append(headerRow);
+  const body = makeElement("tbody");
+  if (!rows || rows.length === 0) {
+    const row = makeElement("tr");
+    const cell = makeElement(
+      "td",
+      "empty-state",
+      "Not available from source.",
+    );
+    cell.colSpan = headers.length;
+    row.append(cell);
+    body.append(row);
+  } else {
+    for (const values of rows) {
+      const row = makeElement("tr");
+      for (const value of values) {
+        row.append(makeElement("td", "", String(value ?? "Not specified")));
+      }
+      body.append(row);
+    }
+  }
+  table.append(head, body);
+  wrapper.append(table);
+  return wrapper;
+}
 
-  for (const [title, text] of textSections) {
-    if (!text) {
-      continue;
-    }
-    const section = makeElement("div", "ai-analysis-block");
-    section.append(makeElement("h4", "", title));
-    section.append(makeElement("p", "", text));
-    container.append(section);
+function renderAtAGlance(documentation) {
+  const entries = Object.entries(documentation.at_a_glance || {});
+  return makeSummaryTable(
+    ["Property", "Value"],
+    entries.length ? entries : [["Summary", "Not available from source"]],
+  );
+}
+
+function renderScenarios(documentation) {
+  const container = document.querySelector("#supported-scenarios");
+  container.replaceChildren();
+  const scenarios = documentation.scenarios || [];
+  if (scenarios.length === 0) {
+    container.append(
+      makeElement(
+        "p",
+        "empty-state",
+        "No multi-field routing scenarios were derived from the parsed conditions.",
+      ),
+    );
+    return;
   }
-  for (const [title, values] of listSections) {
-    if (!values || values.length === 0) {
-      continue;
-    }
-    const section = makeElement("div", "ai-analysis-block");
-    section.append(makeElement("h4", "", title));
-    const list = makeElement("ul");
-    for (const value of values) {
-      list.append(makeElement("li", "", value));
-    }
-    section.append(list);
-    container.append(section);
+  container.append(
+    makeSummaryTable(
+      ["Scenario", "Condition", "Processing path", "Source nodes"],
+      scenarios.map((scenario) => [
+        scenario.name,
+        formatCondition(scenario.condition),
+        (scenario.processing_path || []).join(" → ") || "Path not parsed",
+        (scenario.source_node_ids || []).join(", "),
+      ]),
+    ),
+  );
+  if (scenarios.every((scenario) => scenario.uses_common_pipeline)) {
+    container.append(
+      makeElement(
+        "p",
+        "detail-line",
+        `All ${scenarios.length} scenarios use the same parsed processing path.`,
+      ),
+    );
   }
+}
+
+function renderKeyTransformations(documentation) {
+  const container = document.querySelector("#key-transformations");
+  container.replaceChildren();
+  const groups = documentation.transformation_groups || [];
+  if (groups.length === 0) {
+    container.append(
+      makeElement("p", "empty-state", "No mappings were parsed from source."),
+    );
+    return;
+  }
+  const metrics = documentation.transformation_metrics || {};
+  container.append(
+    makeElement(
+      "p",
+      "detail-line",
+      `${metrics.total || 0} mappings · ${metrics.unique || 0} unique`,
+    ),
+  );
+  for (const group of groups) {
+    const details = makeElement("details", "mapping-detail");
+    const count = (group.items || []).reduce(
+      (total, item) => total + (item.occurrences || 1),
+      0,
+    );
+    details.append(
+      makeElement(
+        "summary",
+        "",
+        `${normalizeWorkatoText(group.name)} (${count})`,
+      ),
+    );
+    details.append(
+      makeSummaryTable(
+        ["Source", "Target", "Repeats over", "Branch", "Type", "Expression", "Source nodes"],
+        (group.items || []).map((item) => [
+          normalizeWorkatoText(item.source_path),
+          normalizeWorkatoText(item.target_path),
+          normalizeWorkatoText(item.repeats_over || "—"),
+          (item.branch_ids || []).join(", ") || "common",
+          item.classification,
+          normalizeWorkatoText(item.expression || "Direct mapping"),
+          (item.source_node_ids || []).join(", "),
+        ]),
+      ),
+    );
+    container.append(details);
+  }
+  const hotspots = metrics.hotspots || [];
+  if (hotspots.length > 0) {
+    const label = makeElement("h4", "", "Transformation hotspots");
+    const list = makeElement("ul", "summary-list");
+    for (const item of hotspots) {
+      list.append(makeElement("li", "", normalizeWorkatoText(item)));
+    }
+    container.append(label, list);
+  }
+}
+
+function renderDocumentationGaps(documentation) {
+  const container = document.querySelector("#documentation-gaps");
+  container.replaceChildren();
+  const gaps = documentation.documentation_gaps || [];
+  if (gaps.length === 0) {
+    container.append(
+      makeElement("p", "empty-state", "No gaps detected by current checks."),
+    );
+    return;
+  }
+  container.append(
+    makeSummaryTable(
+      ["Gap", "Impact", "Affected area", "Follow-up", "Source nodes"],
+      gaps.map((gap) => [
+        gap.gap,
+        gap.impact,
+        gap.affected_area,
+        gap.recommended_follow_up,
+        (gap.source_node_ids || []).join(", "),
+      ]),
+    ),
+  );
+}
+
+function renderStaticFindings(documentation) {
+  const container = document.querySelector("#static-findings");
+  container.replaceChildren();
+  const findings = documentation.static_findings || [];
+  if (findings.length === 0) {
+    container.append(
+      makeElement(
+        "p",
+        "empty-state",
+        "No static mapping anomalies were detected by current checks.",
+      ),
+      makeElement(
+        "p",
+        "detail-line",
+        "Heuristic checks do not prove that mappings are correct.",
+      ),
+    );
+    return;
+  }
+  container.append(
+    makeSummaryTable(
+      ["Severity", "Category", "Potential issue", "Evidence", "Source nodes"],
+      findings.map((finding) => [
+        finding.severity,
+        finding.category,
+        finding.finding,
+        normalizeWorkatoText(finding.evidence),
+        (finding.source_node_ids || []).join(", "),
+      ]),
+    ),
+    makeElement(
+      "p",
+      "detail-line",
+      "Static-analysis heuristics are review prompts, not confirmed bugs.",
+    ),
+  );
+}
+
+function renderDocumentationQuality(documentation) {
+  const container = document.querySelector("#documentation-quality");
+  container.replaceChildren(
+    makeSummaryTable(
+      ["Area", "Status", "Confidence"],
+      (documentation.quality || []).map((item) => [
+        item.area,
+        item.status,
+        item.confidence,
+      ]),
+    ),
+  );
+}
+
+function renderErrorDecision(decision) {
+  const card = makeElement("article", "error-card");
+  addDetail(card, "Situation", decision.situation);
+  addDetail(card, "Detection", formatCondition(decision.detection));
+  addDetail(card, "Behavior", normalizeWorkatoText(decision.behavior));
+  addDetail(card, "Retry", normalizeWorkatoText(decision.retry));
+  addDetail(card, "Final response", decision.final_response);
+  addDetail(card, "Source nodes", (decision.source_node_ids || []).join(", "));
+  return card;
 }
 
 function renderResults(result) {
@@ -466,6 +790,23 @@ function renderResults(result) {
     documentation.title || contract.integration.name;
   document.querySelector("#integration-overview").textContent =
     documentation.overview || "No overview is available in the contract.";
+
+  document.querySelector("#at-a-glance").replaceChildren(
+    renderAtAGlance(documentation),
+  );
+  renderDocumentationQuality(documentation);
+  renderScenarios(documentation);
+  void renderFlowDiagram(
+    documentation.scenario_diagram,
+    "scenario-routing-diagram",
+  );
+  renderKeyTransformations(documentation);
+  renderDocumentationGaps(documentation);
+  renderStaticFindings(documentation);
+  void renderFlowDiagram(
+    documentation.architecture_diagram,
+    "architecture-diagram",
+  );
 
   const metadata = document.querySelector("#integration-metadata");
   metadata.replaceChildren();
@@ -542,14 +883,27 @@ function renderResults(result) {
 
   displayList(
     document.querySelector("#business-rules"),
-    documentation.business_rules,
+    documentation.rule_summaries || documentation.business_rules,
     renderRule,
   );
-  displayList(
-    document.querySelector("#error-handling"),
-    documentation.error_handling,
-    (error) => renderErrorHandling(error, nodeLabels),
-  );
+  const errors = document.querySelector("#error-handling");
+  errors.replaceChildren();
+  const decisions = documentation.error_decisions || [];
+  if (decisions.length === 0) {
+    errors.append(makeElement("p", "empty-state", "No error decisions parsed."));
+  } else {
+    for (const decision of decisions) {
+      errors.append(renderErrorDecision(decision));
+    }
+  }
+  if ((documentation.error_handling || []).length > 0) {
+    const retryDetails = makeElement("details", "disclosure");
+    retryDetails.append(makeElement("summary", "", "Retry policy details"));
+    for (const error of documentation.error_handling) {
+      retryDetails.append(renderErrorHandling(error, nodeLabels));
+    }
+    errors.append(retryDetails);
+  }
   const dataFlows = document.querySelector("#data-flows");
   dataFlows.replaceChildren();
   const dataFlowGroups = groupDataFlows(documentation.data_flows);
@@ -576,8 +930,9 @@ function renderResults(result) {
     completed: "AI analysis complete",
     unavailable: "AI unavailable",
     not_requested: "AI not requested",
+    invalid_response: "AI response rejected",
   }[result.ai_status] || result.ai_status;
-  renderAiAnalysis(result.analysis, result.ai_status);
+  renderAiAnalysis(result.analysis, result.ai_status, result.ai_error);
   results.hidden = false;
 }
 

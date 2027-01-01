@@ -18,8 +18,17 @@ class PromptBuilder:
         "recommendations about the removed value. Do not treat a redaction "
         "marker as evidence of integration behavior. If omitted_items is "
         "non-empty, the contract is partial; do not make completeness claims "
-        "about omitted sections. Return only a JSON object matching the "
-        "supplied response schema; do not wrap it in Markdown."
+        "about omitted sections. Avoid generic security or performance "
+        "warnings. Return concise, actionable developer insights only when "
+        "the provided facts support them. Each structured insight must cite "
+        "one or more exact source_node_id values from the contract; use INFO "
+        "unless the manifest evidence justifies a higher severity. Keep "
+        "business purpose and architecture interpretations clearly tentative. "
+        "Put factual claims only in the structured insights array; leave the "
+        "legacy summary, explanation, risk, and recommendation fields empty "
+        "because those fields cannot carry source-node citations. "
+        "Return only a JSON object matching the supplied response schema; "
+        "do not wrap it in Markdown."
     )
 
     def build(self, contract: AISafeContract) -> AnalysisPrompt:

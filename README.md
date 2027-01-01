@@ -11,34 +11,47 @@ a minimized, sanitized contract—not the raw recipe export.
 ## Features
 
 - Parse Workato recipe JSON into a canonical contract.
-- Document triggers, processing flow, business rules, data flows, dependencies,
-  error handling, and responses.
-- Group field mappings by target operation for easier data-flow review.
-- Generate deterministic Mermaid flow diagrams from the canonical contract.
-- Generate Markdown and JSON from the same analysis result.
-- Optionally add validated AI analysis with Groq or OpenAI.
+- Generate concise, deterministic Markdown and structured JSON documentation
+  from the same parsed contract.
+- Document declared and observed inputs, response fields, business rules,
+  processing paths, dependencies, retry behavior, and parser coverage.
+- Summarize transformation groups and metrics while keeping complete
+  source-to-target mappings in a collapsible appendix; distinguish common
+  mappings from branch-specific overrides.
+- Run separate heuristic audits for role mismatches, fixed list indexes,
+  inconsistent key casing, and known source typos.
+- Generate architecture and scenario-routing Mermaid diagrams plus an
+  expandable detailed flow.
+- Optionally add AI developer insights that must cite node IDs present in the
+  bounded, sanitized contract.
 - Use the CLI, FastAPI endpoints, or browser UI.
 - Download the displayed analysis as Markdown or JSON from the web UI.
 
 ## Architecture
 
 ```text
-Workato recipe JSON
-        |
-        v
-Workato parser --> SourceContract
-                         |
-              +----------+----------+
-              v                     v
-       Deterministic docs      Optional sanitizer
-       + Flow Diagram                |
-              |                  AI provider
-              +----------+----------+
-                         v
-                  PipelineResult
-                 /      |       \
-              CLI      API      Web UI
+Workato recipe JSON --> Workato parser --> SourceContract
+                                               |
+                                    Documentation analysis
+                                               |
+                              +----------------+----------------+
+                              v                                 v
+                    Shared Documentation              Optional sanitizer
+                    + compact diagrams                  + projection
+                              |                                 |
+                              |                            AI provider
+                              +----------------+----------------+
+                                               v
+                                        PipelineResult
+                                      /      |       \
+                                    CLI      API      Web UI
 ```
+
+The canonical contract remains the full parsed representation. Display-only
+normalization and grouping are applied to documentation views; they do not
+rewrite the source contract. AI receives a bounded projection, and factual AI
+claims are accepted only in structured insights with valid source-node
+references.
 
 ## Requirements and installation
 
@@ -122,8 +135,14 @@ uvicorn api.app:app --reload
 }
 ```
 
-The response contains `contract`, `documentation`, `analysis`, `markdown`, and
-`ai_status`. Provider quota errors return HTTP 429; upstream authentication,
+The response contains `contract`, `documentation`, `analysis`, `markdown`,
+`ai_status`, and optional `ai_error`. The `documentation` object is shared by
+the Markdown and JSON outputs. AI factual claims are returned in
+`analysis.insights`; each insight
+must cite one or more node IDs present in the projected contract. Legacy
+uncited prose fields remain empty. If an AI response cites unknown nodes, the
+app rejects that response and still returns deterministic documentation with
+an `invalid_response` status. Provider quota errors return HTTP 429; upstream authentication,
 request, connection, and availability errors return safe messages with HTTP
 502. Invalid API request bodies return validation errors.
 AI provider requests use a 60-second timeout.
@@ -196,8 +215,8 @@ for current limits.
   than interpreted as known behavior.
 - AI analysis is optional, provider/model dependent, and may fail because of
   provider quotas, credentials, model availability, or network issues.
-- AI-generated commentary can be inaccurate; verify it against the
-  deterministic documentation and source recipe.
+- AI-generated, source-cited insights can still be inaccurate; verify them
+  against the deterministic documentation and source recipe.
 - This is an analysis tool, not a Workato execution engine.
 
 ## Screenshots

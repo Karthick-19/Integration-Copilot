@@ -1,8 +1,12 @@
+from app.models.business_rule import BusinessRule
 from app.models.condition import Condition
 from app.models.contract import SourceContract
+from app.models.data_flow import DataFlow, Transformation
 from app.models.node import Node
 
+from .analysis import DocumentationAnalyzer
 from .flow_diagram import FlowDiagramGenerator
+from .safety import redact_source_text
 from .sections import (
     Documentation,
     IntegrationSummary,
@@ -15,6 +19,8 @@ class DocumentationGenerator:
     """Build deterministic documentation from a canonical source contract."""
 
     def generate(self, contract: SourceContract) -> Documentation:
+        analysis = DocumentationAnalyzer().analyze(contract)
+        flow_diagrams = FlowDiagramGenerator()
         integration = IntegrationSummary(
             name=contract.integration.name,
             description=contract.integration.description,
@@ -35,7 +41,7 @@ class DocumentationGenerator:
 
         return Documentation(
             title=title,
-            overview=overview,
+            overview=redact_source_text(overview) or "",
             integration=integration,
             trigger=trigger,
             processing_flow=[
@@ -45,15 +51,22 @@ class DocumentationGenerator:
                     key=lambda item: item.sequence,
                 )
             ],
-            flow_diagram=FlowDiagramGenerator().generate(contract),
-            business_rules=contract.business_rules,
-            data_flows=contract.data_flows,
+            flow_diagram=flow_diagrams.generate(contract),
+            architecture_diagram=flow_diagrams.generate_architecture(contract),
+            scenario_diagram=flow_diagrams.generate_scenarios(
+                analysis["scenarios"]
+            ),
+            business_rules=self._safe_business_rules(
+                contract.business_rules
+            ),
+            data_flows=self._safe_data_flows(contract.data_flows),
             dependencies=contract.dependencies,
             error_handling=contract.error_handling,
             responses=sorted(
                 contract.responses,
                 key=lambda response: response.status_code,
             ),
+            **analysis,
         )
 
     @staticmethod
@@ -111,9 +124,12 @@ class DocumentationGenerator:
             node_id=node.id,
             type=node.type,
             name=name,
+            sequence=node.sequence,
             provider=node.provider,
             operation=node.operation,
-            condition=condition or None,
+            uuid=node.uuid,
+            coverage_reason=node.coverage_reason,
+            condition=redact_source_text(condition) or None,
             children=[
                 self._build_processing_step(child)
                 for child in sorted(
@@ -122,6 +138,39 @@ class DocumentationGenerator:
                 )
             ],
         )
+
+    @staticmethod
+    def _safe_business_rules(
+        rules: list[BusinessRule],
+    ) -> list[BusinessRule]:
+        return [
+            rule.model_copy(
+                update={
+                    "condition": redact_source_text(rule.condition) or "",
+                    "actions": [
+                        redact_source_text(action) or ""
+                        for action in rule.actions
+                    ],
+                }
+            )
+            for rule in rules
+        ]
+
+    @staticmethod
+    def _safe_data_flows(flows: list[DataFlow]) -> list[DataFlow]:
+        return [
+            flow.model_copy(
+                update={
+                    "transformation": Transformation(
+                        type=flow.transformation.type,
+                        expression=redact_source_text(
+                            flow.transformation.expression
+                        ),
+                    )
+                }
+            )
+            for flow in flows
+        ]
 
     @staticmethod
     def _format_operation(operation: str) -> str:

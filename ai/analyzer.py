@@ -8,7 +8,11 @@ from openai import APIConnectionError, APIStatusError
 
 from app.models.contract import SourceContract
 
-from .errors import AIProviderError, map_provider_error
+from .errors import (
+    AIProviderError,
+    AIResponseValidationError,
+    map_provider_error,
+)
 from .models import AIAnalysis
 from .prompt_builder import PromptBuilder
 from .projection import AIProjection
@@ -79,7 +83,66 @@ class AIAnalyzer:
             response = json.loads(response)
         if not isinstance(response, Mapping):
             raise TypeError("AI client response must be a JSON object")
-        return AIAnalysis.model_validate(response)
+        analysis = AIAnalysis.model_validate(response)
+        uncited_fields = [
+            "summary",
+            "business_purpose",
+            "processing_explanation",
+            "complex_logic_explanation",
+            "business_rule_explanations",
+            "risks",
+            "operational_considerations",
+            "recommendations",
+        ]
+        if any(getattr(analysis, field) for field in uncited_fields):
+            raise AIResponseValidationError(
+                "AI factual claims must be returned as source-cited insights."
+            )
+        known_node_ids = self._known_node_ids(projected_contract)
+        for insight in analysis.insights:
+            if not insight.source_node_ids or not set(
+                insight.source_node_ids
+            ).issubset(known_node_ids):
+                raise AIResponseValidationError(
+                    "AI insight must reference source node IDs present in "
+                    "the sanitized contract."
+                )
+        return analysis
+
+    @classmethod
+    def _known_node_ids(cls, contract: Any) -> set[str]:
+        result: set[str] = set()
+
+        def visit(steps: list[Any]) -> None:
+            for step in steps:
+                if step.source_node_id:
+                    result.add(step.source_node_id)
+                visit(step.children)
+
+        visit(contract.processing_steps)
+        result.update(
+            rule.source_node_id
+            for rule in contract.business_rules
+            if rule.source_node_id
+        )
+        result.update(
+            node_id
+            for flow in contract.data_flows
+            for node_id in flow.source_node_ids
+            if node_id
+        )
+        result.update(
+            node_id
+            for error in contract.error_handling
+            for node_id in error.source_node_ids
+            if node_id
+        )
+        result.update(
+            response.source_node_id
+            for response in contract.responses
+            if response.source_node_id
+        )
+        return result
 
     def _diagnostic_provider_name(self) -> str:
         provider_name = getattr(

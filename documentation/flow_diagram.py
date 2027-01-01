@@ -3,6 +3,9 @@ from dataclasses import dataclass
 from app.models.contract import SourceContract
 from app.models.node import Node
 
+from .sections import Scenario
+from .safety import normalize_workato_display_text, redact_source_text
+
 
 @dataclass(frozen=True)
 class _Exit:
@@ -15,6 +18,97 @@ class FlowDiagramGenerator:
 
     def generate(self, contract: SourceContract) -> str:
         return _FlowDiagramBuilder(contract).build()
+
+    def generate_architecture(self, contract: SourceContract) -> str:
+        lines = ["flowchart LR"]
+        lines.append('  caller["Caller"]')
+        trigger = (
+            f"{contract.trigger.type or 'Trigger'} — "
+            f"{contract.trigger.provider or 'provider unavailable'}."
+            f"{contract.trigger.operation or 'operation unavailable'}"
+        )
+        lines.append(
+            f'  trigger["{_FlowDiagramBuilder._escape_label(trigger)}"]'
+        )
+        lines.append('  recipe["Workato recipe"]')
+        lines.append("  caller --> trigger --> recipe")
+
+        external = list(
+            dict.fromkeys(
+                dependency.name
+                for dependency in contract.dependencies
+                if dependency.category == "external"
+            )
+        )
+        for index, name in enumerate(external[:5], start=1):
+            node_id = f"system{index}"
+            label = _FlowDiagramBuilder._escape_label(name)
+            lines.append(f'  {node_id}["{label}"]')
+            lines.append(f"  recipe -. touches .-> {node_id}")
+        if len(external) > 5:
+            lines.append(
+                f'  more["{len(external) - 5} additional dependencies"]'
+            )
+            lines.append("  recipe -. touches .-> more")
+
+        if contract.responses:
+            statuses = ", ".join(
+                str(response.status_code)
+                for response in sorted(
+                    contract.responses,
+                    key=lambda item: item.status_code,
+                )
+            )
+            lines.append(
+                f'  responses["Declared responses: '
+                f'{_FlowDiagramBuilder._escape_label(statuses)}"]'
+            )
+            lines.append("  recipe --> responses")
+        else:
+            lines.append('  responses["Response contract unavailable"]')
+            lines.append("  recipe --> responses")
+        return "\n".join(lines)
+
+    def generate_scenarios(self, scenarios: list[Scenario]) -> str:
+        lines = ["flowchart LR"]
+        lines.extend(
+            [
+                '  input["Trigger input"]',
+                '  route{"Scenario routing"}',
+                "  input --> route",
+            ]
+        )
+        if not scenarios:
+            lines.append('  generic["No multi-field scenarios detected"]')
+            lines.append("  route --> generic")
+            return "\n".join(lines)
+
+        common = all(scenario.uses_common_pipeline for scenario in scenarios)
+        pipeline_id = "common" if common else None
+        if pipeline_id:
+            lines.append('  common["Common processing pipeline"]')
+        for index, scenario in enumerate(scenarios[:8], start=1):
+            scenario_id = f"scenario{index}"
+            label = _FlowDiagramBuilder._escape_label(scenario.name)
+            lines.append(f'  {scenario_id}["{label}"]')
+            lines.append(f"  route --> {scenario_id}")
+            if pipeline_id:
+                lines.append(f"  {scenario_id} --> common")
+            elif scenario.processing_path:
+                next_step_id = f"step{index}"
+                next_step = _FlowDiagramBuilder._escape_label(
+                    scenario.processing_path[0]
+                )
+                lines.append(
+                    f'  {next_step_id}["{next_step}"]'
+                )
+                lines.append(f"  {scenario_id} --> {next_step_id}")
+        if len(scenarios) > 8:
+            lines.append(
+                f'  additional["{len(scenarios) - 8} more scenarios"]'
+            )
+            lines.append("  route --> additional")
+        return "\n".join(lines)
 
 
 class _FlowDiagramBuilder:
@@ -225,6 +319,9 @@ class _FlowDiagramBuilder:
 
     @staticmethod
     def _escape_label(value: str) -> str:
+        value = normalize_workato_display_text(
+            redact_source_text(value) or ""
+        )
         normalized = " ".join(value.split())
         return (
             normalized.replace("&", "&amp;")

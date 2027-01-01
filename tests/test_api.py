@@ -142,15 +142,21 @@ def test_analyze_endpoint_reports_requested_but_unavailable_ai():
     assert response.status_code == 200
     assert response.json()["ai_status"] == "unavailable"
     assert response.json()["analysis"] is None
-    assert "## Processing Flow" in response.json()["markdown"]
+    assert "## 6. End-to-End Processing" in response.json()["markdown"]
 
 
 def test_analyze_endpoint_returns_mocked_ai_analysis():
     fake_client = FakeCompletionClient(
         json.dumps(
             {
-                "summary": "Processes support requests.",
-                "recommendations": ["Document retry expectations."],
+                "insights": [
+                    {
+                        "category": "Processing",
+                        "severity": "INFO",
+                        "summary": "Processes support requests.",
+                        "source_node_ids": ["node-1"],
+                    }
+                ]
             }
         )
     )
@@ -164,13 +170,42 @@ def test_analyze_endpoint_returns_mocked_ai_analysis():
     assert response.status_code == 200
     body = response.json()
     assert body["ai_status"] == "completed"
-    assert body["analysis"]["summary"] == "Processes support requests."
-    assert body["analysis"]["recommendations"] == [
-        "Document retry expectations."
-    ]
-    assert "## AI Analysis" in body["markdown"]
+    assert body["analysis"]["summary"] == ""
+    assert body["analysis"]["insights"][0]["source_node_ids"] == ["node-1"]
+    assert "## 15. Developer Insights" in body["markdown"]
+    assert "Processes support requests." in body["markdown"]
     assert "Do not invent applications" in fake_client.system_prompt
     assert fake_client.calls == 1
+
+
+def test_analyze_endpoint_keeps_deterministic_result_for_invalid_ai_citation():
+    fake_client = FakeCompletionClient(
+        json.dumps(
+            {
+                "insights": [
+                    {
+                        "category": "Processing",
+                        "summary": "Unsupported citation.",
+                        "source_node_ids": ["unknown-node"],
+                    }
+                ]
+            }
+        )
+    )
+    pipeline = AnalysisPipeline(ai_analyzer=AIAnalyzer(fake_client))
+
+    response = create_test_client(pipeline).post(
+        "/analyze",
+        json={"recipe": load_recipe(), "include_ai": True},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ai_status"] == "invalid_response"
+    assert body["analysis"] is None
+    assert "source node IDs" in body["ai_error"]
+    assert body["documentation"]["title"] == "IT support"
+    assert "AI analysis was rejected" in body["markdown"]
 
 
 def test_analyze_endpoint_propagates_ai_failure():
@@ -334,6 +369,7 @@ def test_analyze_endpoint_serializes_full_pipeline_result():
         "analysis",
         "markdown",
         "ai_status",
+        "ai_error",
     }
     assert body["contract"]["contract_version"] == "1.0"
     assert body["documentation"]["trigger"]["provider"] == (
@@ -343,7 +379,7 @@ def test_analyze_endpoint_serializes_full_pipeline_result():
 
 
 def test_sensitive_recipe_values_are_not_sent_to_ai_client():
-    fake_client = FakeCompletionClient('{"summary": "Sanitized."}')
+    fake_client = FakeCompletionClient("{}")
     pipeline = AnalysisPipeline(ai_analyzer=AIAnalyzer(fake_client))
 
     response = create_test_client(pipeline).post(

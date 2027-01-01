@@ -90,6 +90,10 @@ class AISanitizer:
                         else None
                     ),
                     required=field.required,
+                    allowed_values=[
+                        self._clean(value)
+                        for value in field.allowed_values
+                    ],
                 )
                 for field in trigger.inputs
             ],
@@ -102,6 +106,7 @@ class AISanitizer:
             ],
             business_rules=[
                 SafeBusinessRule(
+                    source_node_id=rule.source_node_id,
                     condition=self._clean(rule.condition),
                     actions=[
                         self._clean(action)
@@ -112,6 +117,12 @@ class AISanitizer:
             ],
             data_flows=[
                 SafeDataFlow(
+                    source_node_ids=sorted(
+                        {
+                            flow.source.node_id,
+                            flow.target.node_id,
+                        }
+                    ),
                     source_path=self._sanitize_path(flow.source.path),
                     target_path=self._sanitize_path(flow.target.path),
                     transformation_type=self._clean(
@@ -126,6 +137,8 @@ class AISanitizer:
             ],
             error_handling=[
                 SafeErrorHandling(
+                    source_node_ids=error.source_node_ids
+                    or [error.scope_node_id],
                     strategy=self._clean(error.strategy),
                     retry_enabled=error.retry.enabled,
                     max_attempts=error.retry.max_attempts,
@@ -139,6 +152,7 @@ class AISanitizer:
             ],
             responses=[
                 SafeResponse(
+                    source_node_id=response.source_node_id,
                     status_code=response.status_code,
                     type=self._clean(response.type),
                     fields=[
@@ -152,6 +166,7 @@ class AISanitizer:
 
     def _sanitize_node(self, node: Node) -> SafeProcessingStep:
         return SafeProcessingStep(
+            source_node_id=node.id,
             type=self._clean(node.type),
             label=self._clean(node.label) if node.label is not None else None,
             provider=(

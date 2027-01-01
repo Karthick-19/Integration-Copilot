@@ -15,3 +15,5 @@ class DataFlow(BaseModel):
     source: DataFlowEndpoint
     target: DataFlowEndpoint
     transformation: Transformation
+    occurrences: int = 1
+    branch_id: str = "common"

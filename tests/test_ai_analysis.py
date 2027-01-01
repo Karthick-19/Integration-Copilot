@@ -260,7 +260,17 @@ def test_analyzer_sends_projection_and_explains_partial_contract():
         )
         for index in range(300)
     ]
-    client = FakeClient({"summary": "A bounded analysis."})
+    client = FakeClient(
+        {
+            "insights": [
+                {
+                    "category": "Analysis",
+                    "summary": "A bounded analysis.",
+                    "source_node_ids": ["node-1"],
+                }
+            ]
+        }
+    )
 
     AIAnalyzer(
         client,
@@ -272,34 +282,37 @@ def test_analyzer_sends_projection_and_explains_partial_contract():
 
 
 def test_analyzer_validates_structured_string_response():
-    contract = WorkatoRecipeParser().parse({})
+    contract = build_sensitive_contract()
     client = FakeClient(
         json.dumps(
             {
-                "summary": "Receives a request.",
-                "risks": ["The contract does not describe retry behavior."],
+                "insights": [
+                    {
+                        "category": "Processing",
+                        "summary": "Receives a request.",
+                        "source_node_ids": ["node-1"],
+                    }
+                ]
             }
         )
     )
 
     analysis = AIAnalyzer(client).analyze(contract)
 
-    assert analysis.summary == "Receives a request."
-    assert analysis.risks == [
-        "The contract does not describe retry behavior."
-    ]
+    assert analysis.insights[0].summary == "Receives a request."
+    assert analysis.insights[0].source_node_ids == ["node-1"]
     assert "contract_version" not in client.user_prompt
     assert "Do not invent" in client.system_prompt
 
 
 def test_analyzer_accepts_mapping_response_and_defaults_missing_fields():
-    client = FakeClient({"summary": "A concise summary."})
+    client = FakeClient({})
 
     analysis = AIAnalyzer(client).analyze(
         WorkatoRecipeParser().parse({})
     )
 
-    assert analysis.summary == "A concise summary."
+    assert analysis.summary == ""
     assert analysis.recommendations == []
     assert analysis.business_purpose == ""
 
@@ -325,6 +338,30 @@ def test_analyzer_rejects_non_object_response():
         AIAnalyzer(client).analyze(WorkatoRecipeParser().parse({}))
 
 
+def test_analyzer_rejects_uncited_legacy_claims():
+    client = FakeClient({"summary": "An unreferenced factual claim."})
+
+    with pytest.raises(ValueError, match="source-cited insights"):
+        AIAnalyzer(client).analyze(WorkatoRecipeParser().parse({}))
+
+
+def test_analyzer_rejects_unknown_insight_source_node():
+    client = FakeClient(
+        {
+            "insights": [
+                {
+                    "category": "Analysis",
+                    "summary": "Unsupported claim.",
+                    "source_node_ids": ["unknown-node"],
+                }
+            ]
+        }
+    )
+
+    with pytest.raises(ValueError, match="source node IDs"):
+        AIAnalyzer(client).analyze(WorkatoRecipeParser().parse({}))
+
+
 def test_analysis_model_rejects_unexpected_fields():
     with pytest.raises(ValidationError):
         AIAnalysis.model_validate({"summary": "ok", "invented": "value"})
@@ -339,7 +376,7 @@ def test_deterministic_documentation_remains_available_without_ai_client():
     assert documentation.overview
 
 
-def test_markdown_renderer_can_append_optional_ai_analysis():
+def test_markdown_renderer_does_not_render_uncited_ai_analysis():
     from documentation import MarkdownRenderer
 
     documentation = DocumentationGenerator().generate(
@@ -352,6 +389,7 @@ def test_markdown_renderer_can_append_optional_ai_analysis():
 
     markdown = MarkdownRenderer().render(documentation, analysis)
 
-    assert "## AI Analysis" in markdown
-    assert "The integration receives a request." in markdown
-    assert "- Retry behavior is not specified." in markdown
+    assert "## 15. Developer Insights" in markdown
+    assert "No source-cited AI developer insights were returned." in markdown
+    assert "The integration receives a request." not in markdown
+    assert "Retry behavior is not specified." not in markdown
